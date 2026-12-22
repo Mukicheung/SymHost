@@ -1,0 +1,87 @@
+{
+  "generated": "2026-12-06T07:39:21Z",
+  "tz": "Asia/Shanghai",
+  "usd_cny": 7.2,
+  "basis": "演示模式合成统计数据",
+  "days": [
+    {
+      "date": "2026-12-06",
+      "partial": true,
+      "total_tokens": 24000000,
+      "cost_usd": 9.5,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    },
+    {
+      "date": "2026-12-05",
+      "partial": false,
+      "total_tokens": 27100000,
+      "cost_usd": 10.7,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    },
+    {
+      "date": "2026-12-04",
+      "partial": false,
+      "total_tokens": 30200000,
+      "cost_usd": 11.9,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    },
+    {
+      "date": "2026-12-03",
+      "partial": false,
+      "total_tokens": 33300000,
+      "cost_usd": 13.1,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    },
+    {
+      "date": "2026-12-02",
+      "partial": false,
+      "total_tokens": 36400000,
+      "cost_usd": 14.3,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    },
+    {
+      "date": "2026-12-01",
+      "partial": false,
+      "total_tokens": 39500000,
+      "cost_usd": 15.5,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    },
+    {
+      "date": "2026-11-30",
+      "partial": false,
+      "total_tokens": 42600000,
+      "cost_usd": 16.7,
+      "input": 3200000,
+      "output": 420000,
+      "cache_write": 1100000,
+      "cache_read": 19280000
+    }
+  ],
+  "checks": {
+    "dedup_overlap": 0,
+    "gateway_blind": 0,
+    "unpriced": 0,
+    "reconciled": true,
+    "problem_days": []
+  },
+  "elapsed_s": 0.12,
+  "recomputed_days": 7
+}

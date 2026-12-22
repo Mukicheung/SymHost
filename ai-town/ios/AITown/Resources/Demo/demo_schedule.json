@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "source": "launchd",
+      "unit": "com.example.aitown.health-check",
+      "name": "每日服务健康巡检",
+      "job": "检查磁盘余量、端口连通性与常驻守护状态",
+      "machine": "local",
+      "times": [
+        "09:00"
+      ],
+      "last": 1796535561,
+      "state": "ok"
+    },
+    {
+      "source": "launchd",
+      "unit": "com.example.aitown.usage-sync",
+      "name": "本地模型用量汇总",
+      "job": "扫描本地开发会话日志并更新 Token 统计快照",
+      "machine": "local",
+      "times": [
+        "00:10",
+        "12:10"
+      ],
+      "last": 1796539161,
+      "state": "ok"
+    }
+  ],
+  "patrols": [],
+  "sleep": null,
+  "generated": 1796542761
+}

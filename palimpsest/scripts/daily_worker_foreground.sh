@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_ROOT="${PALIMPSEST_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+export PATH="/opt/homebrew/opt/postgresql@17/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+if [[ -f "$PROJECT_ROOT/.env" ]]; then
+  set -a
+  source "$PROJECT_ROOT/.env"
+  set +a
+fi
+
+PY_BIN="$("$PROJECT_ROOT/scripts/doctor.sh" --print-python)"
+RAW_DB_USER="${PALIMPSEST_DB_USER:-${PGUSER:-${USER:-palimpsest}}}"
+ENCODED_DB_USER="$("$PY_BIN" -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$RAW_DB_USER")"
+PG_PORT="${PALIMPSEST_PG_PORT:-55432}"
+export PALIMPSEST_DATABASE_URL="${PALIMPSEST_DATABASE_URL:-postgresql+psycopg://${ENCODED_DB_USER}@127.0.0.1:${PG_PORT}/palimpsest}"
+
+"$PROJECT_ROOT/scripts/migrate_backend.sh"
+exec "$PROJECT_ROOT/.venv/bin/palimpsest" worker-loop --interval-seconds "${PALIMPSEST_WORKER_INTERVAL_SECONDS:-900}"

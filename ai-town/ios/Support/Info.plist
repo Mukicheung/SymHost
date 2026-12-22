@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.example.aitown.refresh</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>在工作台直接拍照发给 Antigravity 分析或附加到对话。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>从相册多选截图或照片发给 Antigravity 工作台。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>将工作台生成的图片或导出的录屏保存到系统相册。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于语音输入转写并将指令发送至本地 AI 工作台。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>在局域网内直连本地电脑网关，同步工作台会话与主机算力状态。</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.example.aitown</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>aitown</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIDesignRequiresCompatibility</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>fetch</string>
+	</array>
+</dict>
+</plist>

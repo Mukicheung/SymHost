@@ -1,0 +1,29 @@
+{
+  "description": "Optional multi-host SSH collection config. Copy to config/hosts.json to enable; when absent, ai-token-ledger scans only the local machine with zero configuration.",
+  "include_local": true,
+  "local_label": "local-workstation",
+  "remote_hosts": [
+    {
+      "name": "laptop-dev",
+      "ssh_target": "user@laptop.example.local",
+      "enabled": false,
+      "connect_timeout_sec": 6,
+      "paths": {
+        "antigravity_brain": "~/.gemini/antigravity/brain",
+        "claude_projects": "~/.claude/projects",
+        "codex_home": "~/.codex"
+      }
+    },
+    {
+      "name": "remote-workstation",
+      "ssh_target": "user@workstation.example.local",
+      "enabled": false,
+      "connect_timeout_sec": 6,
+      "paths": {
+        "antigravity_brain": "~/.gemini/antigravity/brain",
+        "claude_projects": "~/.claude/projects",
+        "codex_home": "~/.codex"
+      }
+    }
+  ]
+}

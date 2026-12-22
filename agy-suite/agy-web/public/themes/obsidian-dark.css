@@ -1,0 +1,94 @@
+/* ==========================================================================
+   AGY Web Theme Preset: obsidian-dark (曜石深色算力版)
+   深海曜石底色与克制苹果深色系统蓝强调色，适配高强度研发、多机算力调度与夜间长会话。
+   ========================================================================== */
+
+:root,
+:host,
+html[data-agy-preset="obsidian-dark"],
+html[data-agy-preset="obsidian-dark"] body,
+html[data-agy-preset="obsidian-dark"] body[data-agy-theme],
+html[data-agy-preset="obsidian-dark"].dark,
+html[data-agy-preset="obsidian-dark"] body.dark {
+  color-scheme: dark;
+  --font-sans: "Source Han Sans SC", "思源黑体", -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  --sdk-font-family: "Source Han Sans SC", "思源黑体", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+
+  /* 官方三栏工作台核心语义令牌 */
+  --shell: #0b0f17;
+  --shell-canvas: #0b0f17;
+  --sidebar: #0d121c;
+  --sidebar-secondary: #151d2c;
+  --sidebar-muted: #0b0f17;
+  --background: #0f1521;
+  --foreground: #e6eef8;
+  --card: #141c2b;
+  --card-border: rgba(148, 163, 184, 0.16);
+  --border: rgba(148, 163, 184, 0.14);
+  --muted: #121927;
+  --muted-foreground: #8fa1b8;
+  --secondary: #1a2436;
+  --secondary-foreground: #c4d4e8;
+  --placeholder: #5f728a;
+  --primary: #2997ff;
+  --primary-foreground: #ffffff;
+  --cta: #0a84ff;
+  --cta-foreground: #ffffff;
+  --link: #5eb4ff;
+  --success: #30d158;
+  --warning: #ff9f0a;
+  --error: #ff453a;
+  --code-foreground: #e2c08d;
+  --glass: rgba(20, 28, 43, 0.88);
+  --glass-border: rgba(125, 211, 252, 0.18);
+  --glass-highlight: rgba(255, 255, 255, 0.06);
+  --onyx-frame: #0f1521;
+  --onyx-selected: #1a2436;
+  --onyx-raised: #141c2b;
+
+  /* SDK 组件兼容令牌 */
+  --sdk-color-white: #141c2b;
+  --sdk-color-black: #e6eef8;
+  --sdk-color-surface: #141c2b;
+  --sdk-color-surface-alt: #1a2436;
+  --sdk-color-canvas: #0b0f17;
+  --sdk-color-border-base: rgba(148, 163, 184, 0.14);
+  --sdk-color-border-light: rgba(148, 163, 184, 0.08);
+  --sdk-color-border-dark: rgba(148, 163, 184, 0.24);
+  --sdk-color-text-base: #e6eef8;
+  --sdk-color-text-muted: #8fa1b8;
+  --sdk-primary: #2997ff;
+  --sdk-primary-color: #2997ff;
+  --sdk-primary-hover: #40a3ff;
+
+  /* 登录页与独立视图令牌 */
+  --bg: #0f1521;
+  --bg-page: #0b0f17;
+  --bg-subtle: #141c2b;
+  --input-bg: #0b0f17;
+  --text: #e6eef8;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --sub: #94a3b8;
+  --line: rgba(148, 163, 184, 0.16);
+  --input-border: rgba(148, 163, 184, 0.24);
+  --accent: #0a84ff;
+  --accent-hover: #2997ff;
+  --accent-ring: rgba(41, 151, 255, 0.24);
+  --warn: #ff9f0a;
+  --danger: #ff453a;
+  --err: #ff6961;
+}
+
+html[data-agy-preset="obsidian-dark"] body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+html[data-agy-preset="obsidian-dark"] .topbar {
+  background: rgba(11, 15, 23, 0.86);
+}
+
+html[data-agy-preset="obsidian-dark"] .jump-bottom {
+  background: rgba(20, 28, 43, 0.94);
+}

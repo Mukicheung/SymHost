@@ -1,0 +1,63 @@
+# chat-recall · 零依赖全端 AI 记忆毫秒级检索引擎
+
+`chat-recall` 是留白（Palimpsest）体系中的**轻量单文件记忆检索引擎**，仅依赖 Python 3.10+ 标准库内置的 `sqlite3`（FTS5），无需安装任何第三方包、无需启动数据库服务、零大模型 Token 消耗，即可把散落在本机各处的 AI 编程助手对话实时去噪并存入本地全文索引库。
+
+## 核心特性
+
+1. **单机开箱直扫四大原生数据源**：
+   - `antigravity`：`~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` + `conversation_summaries.db`
+   - `claude_code`：`~/.claude/projects/**/*.jsonl`（自动剥离 `tool_use` / `tool_result`、`thinking` 与 `isMeta` 系统注入）
+   - `codex`：`~/.codex/sessions/**/*.jsonl`（自动剥离函数调用、`reasoning` 与 `<INSTRUCTIONS>` 环境包装）
+   - `memory_md`：`~/.claude/projects/*/memory/*.md`、`~/.agents/memory/*.md` 及 `CHAT_RECALL_MEMORY_DIRS`
+2. **跨会话主动联想与双目录 Skill 挂载**：
+   - `--install-skill` 同时安装技能至 `~/.agents/skills/chat-recall/` 与 `~/.claude/skills/chat-recall/`；
+   - `--enable-proactive` 幂等为 Gemini / Claude Code / Codex 挂载跨会话灵感主动检索准则，开启新对话探讨创作、壁纸审美或技术偏好时自动联想数月前的历史原话。
+3. **SQLite FTS5 + CJK Bigram + 二次原文精校**：
+   - 连续汉字展开为双字 Bigram（4 字以内兼顾单字）并采用相邻短语 `MATCH`，最后做原文子串二次精校——十几万条跨端对话检索耗时通常在 2~15 ms 且零误报。
+4. **抗畸形日志 Fuzz 加固**：对无权限文件、并发删除、非字典 JSON 行、非数字步骤号及毫秒/微秒/纳秒级时间戳均做安全容错，绝不因单行脏日志中断同步。
+
+## 10 秒快速上手
+
+### macOS / Linux
+
+```bash
+cd chat-recall
+
+# 一键安装 recall 到 ~/.local/bin、双目录挂载 Skill、开启跨会话主动联想并注册每 10 分钟零 Token 自动同步
+./install.sh --install-skill --enable-proactive --schedule
+
+# 首次建立索引并查看统计（若 ~/.local/bin 已在 PATH 中可直接敲 recall，否则直接调 ~/.local/bin/recall）
+~/.local/bin/recall sync
+~/.local/bin/recall stats
+
+# 毫秒级中日英混合检索
+~/.local/bin/recall search "FTS5 分词" --chat-only
+~/.local/bin/recall context <conv_id> --step <step_index> -w 4
+```
+
+> 提示：若使用 macOS `--schedule` 后台定时同步，请勿将仓库放在 `~/Downloads`、`~/Desktop` 或 `~/Documents` 等受 macOS TCC 权限保护的目录，推荐放在 `~/Projects/` 或 `~/.local/share/`。
+
+### Windows (PowerShell)
+
+```powershell
+cd chat-recall
+
+# 生成 recall.cmd、双目录挂载 Skill、开启主动联想并注册每 10 分钟计划任务
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallSkill -EnableProactive -Schedule
+
+# 首次同步与统计
+& "$HOME\.local\bin\recall.cmd" sync
+& "$HOME\.local\bin\recall.cmd" stats
+```
+
+## 环境变量参考
+
+- `CHAT_RECALL_DB`：自定义 SQLite 数据库路径（默认 `~/.local/share/chat-recall/recall.db`）
+- `CHAT_RECALL_ANTIGRAVITY_HOME`：自定义 Antigravity 数据根目录（默认 `~/.gemini/antigravity`）
+- `CHAT_RECALL_CLAUDE_PROJECTS_DIR`：自定义 Claude Code 项目日志目录（默认 `~/.claude/projects`）
+- `CHAT_RECALL_CODEX_SESSIONS_DIR`：自定义 Codex 会话日志目录（默认 `~/.codex/sessions`）
+- `CHAT_RECALL_MEMORY_DIRS`：额外 Markdown 记忆目录列表（macOS / Linux 下以英文冒号 `:` 分隔；**Windows 下以英文分号 `;` 分隔**）
+- `CHAT_RECALL_METABOT_JSONL`：额外 Bot JSONL 日志路径列表（macOS / Linux 以 `:` 分隔；**Windows 以 `;` 分隔**）
+- `CHAT_RECALL_CLAUDE_EXPORT_JSON`：可选导入 Claude 网页版导出的 `conversations.json`
+- `CHAT_RECALL_PALIMPSEST_DSN`：可选增量同步留白 PostgreSQL（例如 `postgresql://127.0.0.1:55432/palimpsest`）
+- `CHAT_RECALL_PALIMPSEST_JSONL`：可选导入留白清洗导出的 JSONL 文件

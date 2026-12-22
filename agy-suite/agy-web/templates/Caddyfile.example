@@ -1,0 +1,34 @@
+# Caddy 外网反代加速模板（可选，若使用 Cloudflare Tunnel 可直接跳过）
+# 使用方法：将 your.domain.com 替换为你的域名，127.0.0.1:8889 替换为 agy-remote 实际地址或隧道端口
+
+your.domain.com {
+	encode zstd gzip
+
+	# 转发 Google 字体与静态域名（解决国内直连加载慢）
+	handle_path /__gfs/* {
+		header Cache-Control "public, max-age=86400"
+		reverse_proxy https://fonts.gstatic.com {
+			header_up Host fonts.gstatic.com
+		}
+	}
+
+	handle_path /__gs/* {
+		header Cache-Control "public, max-age=86400"
+		reverse_proxy https://www.gstatic.com {
+			header_up Host www.gstatic.com
+		}
+	}
+
+	handle_path /__gss/* {
+		header Cache-Control "public, max-age=86400"
+		reverse_proxy https://ssl.gstatic.com {
+			header_up Host ssl.gstatic.com
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8889 {
+			flush_interval -1
+		}
+	}
+}

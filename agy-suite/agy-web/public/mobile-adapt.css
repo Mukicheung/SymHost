@@ -1,0 +1,280 @@
+/* ==========================================================================
+   Antigravity iPhone & iPad Responsive Adaptation Layer
+   Desktop (> 1024px with fine pointer) remains 100% untouched.
+   ========================================================================== */
+
+/* 1. Safe-area insets for iPhone Dynamic Island / Notch & Home Indicator */
+@supports (padding-top: env(safe-area-inset-top)) {
+  .agy-shell {
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-left: env(safe-area-inset-left, 0px) !important;
+    padding-right: env(safe-area-inset-right, 0px) !important;
+  }
+}
+
+/* 2. Prevent iOS / iPadOS Safari auto-zoom on input focus (< 16px triggers zoom) */
+@media (max-width: 1024px), (pointer: coarse) {
+  [contenteditable="true"],
+  textarea,
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="url"],
+  input[type="password"] {
+    font-size: 16px !important;
+  }
+}
+
+/* 3. Suppress sticky hover tooltips on touch screens (iPhone / iPad touch) */
+@media (hover: none) and (pointer: coarse) {
+  [role="tooltip"] {
+    display: none !important;
+  }
+}
+
+/* 4. Comfortable Apple HIG touch targets & bottom safe area on touch / <= 1024px */
+@media (max-width: 1024px), (pointer: coarse) {
+  [data-testid="sidebar-toggle"],
+  [data-testid="sidebar-search-button"],
+  [data-testid="toggle-overview-panel"],
+  [data-testid="toggle-aux-sidebar"],
+  [data-testid="titlebar-more-actions"] {
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
+
+  /* Sidebar items comfortable finger tap height */
+  [aria-label="Sidebar"] a,
+  [aria-label="Sidebar"] [role="button"],
+  [data-testid="new-conversation-button"],
+  [data-testid="automations-button"] {
+    min-height: 38px !important;
+  }
+
+  /* Bottom safe area breathing room above iOS Home Indicator */
+  .agy-sheet {
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+}
+
+/* 5. Backdrop scrims for mobile/tablet slide-over drawers */
+#agy-mobile-backdrop,
+#agy-aux-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.28, 0.11, 0.32, 1);
+}
+
+#agy-aux-backdrop {
+  top: calc(40px + env(safe-area-inset-top, 0px));
+  z-index: 42;
+}
+
+#agy-mobile-backdrop.is-visible,
+#agy-aux-backdrop.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 6. Left Sidebar Slide-Over Drawer for iPhone & iPad Portrait/Split (<= 960px) */
+@media (max-width: 960px) {
+  /* Main workspace always keeps 100% full width — never squeezed to 81px */
+  [data-testid="sidebar-split"] > [data-split-fill-edge="left"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  /* Hide desktop resize sash */
+  [data-testid="sidebar-split"] > [data-split-sash="true"] {
+    display: none !important;
+  }
+
+  /* Convert left sidebar container into fixed native slide-over drawer */
+  [data-testid="sidebar-split"] > div:first-child {
+    position: fixed !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    width: min(308px, 84vw) !important;
+    max-width: 84vw !important;
+    height: 100dvh !important;
+    z-index: 48 !important;
+    padding-top: env(safe-area-inset-top, 0px) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    background: var(--shell-canvas, #111113) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.6) !important;
+    overflow: hidden !important;
+    transform: translate3d(0, 0, 0) !important;
+    transition: transform 0.28s cubic-bezier(0.28, 0.11, 0.32, 1) !important;
+  }
+
+  /* Closed state when inline style has width: 0px */
+  [data-testid="sidebar-split"] > div:first-child[style*="width: 0px"] {
+    transform: translate3d(-105%, 0, 0) !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Override broken calc(100% - 309px) = 81px inline width on inner sized wrapper */
+  [data-testid="sidebar-split"] > div:first-child > [data-split-sized] {
+    position: relative !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+  }
+
+  [data-testid="sidebar-split"] [aria-label="Sidebar"] {
+    width: 100% !important;
+    min-width: 100% !important;
+  }
+
+  /* Keep top-left toggle/search bar above drawer so user can always tap to close */
+  .agy-inset-shell > .absolute.left-0.top-0 {
+    z-index: 52 !important;
+  }
+}
+
+/* 7. Right Auxiliary Panel Slide-Over Drawer for iPhone & iPad (<= 1024px) */
+@media (max-width: 1024px) {
+  [data-testid="aux-pane-split"] > [data-split-fill-edge="right"] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  [data-testid="aux-pane-split"] > [data-split-sash="true"] {
+    display: none !important;
+  }
+
+  [data-testid="aux-pane-split"] > div:nth-child(3) {
+    position: fixed !important;
+    top: calc(40px + env(safe-area-inset-top, 0px)) !important;
+    bottom: 0 !important;
+    right: 0 !important;
+    width: min(520px, 72vw) !important;
+    max-width: 94vw !important;
+    height: auto !important;
+    z-index: 46 !important;
+    background: var(--background, #141416) !important;
+    border-left: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: -18px 0 48px rgba(0, 0, 0, 0.6) !important;
+    visibility: visible !important;
+    overflow: hidden !important;
+    transform: translate3d(0, 0, 0) !important;
+    transition: transform 0.28s cubic-bezier(0.28, 0.11, 0.32, 1) !important;
+  }
+
+  [data-testid="aux-pane-split"] > div:nth-child(3)[style*="width: 0px"] {
+    transform: translate3d(105%, 0, 0) !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+  }
+
+  [data-testid="aux-pane-split"] > div:nth-child(3) > [data-split-sized] {
+    position: relative !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+  }
+}
+
+/* 8. iPhone Specific Refinements (<= 680px) */
+@media (max-width: 680px) {
+  /* Right Aux Panel takes 94vw on iPhone for crisp readability of Diffs/Artifacts/Terminal */
+  [data-testid="aux-pane-split"] > div:nth-child(3) {
+    width: 94vw !important;
+  }
+
+  /* When sidebar drawer is closed on iPhone, collapse the "Antigravity" wordmark
+     so top-left icons take only 78px and conversation title gets +90px space */
+  .agy-inset-shell:has([data-sidebar-closed="true"]) > .absolute.left-0.top-0 > div > span:first-child {
+    display: none !important;
+  }
+
+  /* Shift conversation breadcrumb left to use the freed space cleanly */
+  .agy-inset-shell:has([data-sidebar-closed="true"]) [data-testid="pane-titlebar-toolbar"] {
+    flex-shrink: 0 !important;
+  }
+
+  /* Hide desktop 28px right-edge turn tick strip on narrow phones to give messages full width */
+  [data-testid="conversation-navigator"] {
+    display: none !important;
+  }
+
+  /* Comfortable horizontal padding & overflow protection inside conversation view */
+  [data-testid="conversation-view"] pre,
+  [data-testid="conversation-view"] code,
+  [data-testid="conversation-view"] table {
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  [data-testid="user-message-bubble"] {
+    max-width: 88vw !important;
+  }
+
+  /* Keep composer compact and finger-friendly on narrow phones */
+  [data-testid="overview-panel-host"] {
+    min-width: 0 !important;
+  }
+
+  /* Prevent inline comment / annotation box from overflowing narrow phone screen */
+  [data-testid="comment-box"] {
+    max-width: calc(100vw - 24px) !important;
+  }
+}
+
+/* 8b. Touch-friendly Selection Quote / Annotation Pill (iPhone & iPad) */
+@media (max-width: 1024px), (pointer: coarse) {
+  .selection-popup {
+    z-index: 9999 !important;
+    transform: translateY(-10px) !important;
+  }
+
+  .agy-selection-pill {
+    border-radius: 10px !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
+  }
+
+  .agy-selection-pill button {
+    min-height: 36px !important;
+    padding: 6px 14px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    touch-action: manipulation !important;
+  }
+
+  /* 触屏设备隐藏无意义的桌面 Ctrl+I / Ctrl+E 快捷键提示 */
+  .agy-selection-pill button > span.opacity-50 {
+    display: none !important;
+  }
+}
+
+/* 9. iPad Landscape (961px - 1280px): keep sidebar cleanly capped at 260px so chat stays spacious */
+@media (min-width: 961px) and (max-width: 1280px) {
+  [data-testid="sidebar-split"] > div:first-child:not([style*="width: 0px"]) {
+    width: 256px !important;
+  }
+  [data-testid="sidebar-split"] > div:first-child > [data-split-sized] {
+    width: 256px !important;
+  }
+}

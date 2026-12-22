@@ -1,0 +1,27 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Local private configs & generated reports (never commit personal usage data)
+config/hosts.json
+config/pricing.local.json
+config/sub2api.local.yaml
+output/
+reports/
+*.local.json
+*.report.json
+*.card.png
+*.card.html

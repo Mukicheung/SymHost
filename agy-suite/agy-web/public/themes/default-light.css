@@ -1,0 +1,30 @@
+/* ==========================================================================
+   AGY Web Theme Preset: default-light (原装极简浅色)
+   遵循苹果官网极简留白与思源黑体排版，保持官方三栏界面原生色彩与层级零侵入。
+   ========================================================================== */
+
+:root,
+:host {
+  --font-sans: "Source Han Sans SC", "思源黑体", -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  --sdk-font-family: "Source Han Sans SC", "思源黑体", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+
+  /* 登录页与独立视图令牌 */
+  --bg: #ffffff;
+  --bg-page: #f5f5f7;
+  --bg-subtle: #f5f5f7;
+  --card: #ffffff;
+  --input-bg: #ffffff;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-muted: #86868b;
+  --sub: #6e6e73;
+  --line: rgba(0, 0, 0, 0.08);
+  --input-border: rgba(0, 0, 0, 0.16);
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-ring: rgba(0, 113, 227, 0.16);
+  --link: #0066cc;
+  --warn: #bf4800;
+  --danger: #d70015;
+  --err: #d70015;
+}

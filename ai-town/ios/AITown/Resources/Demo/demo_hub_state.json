@@ -1,0 +1,93 @@
+{
+  "paused": false,
+  "hub_state": "standalone",
+  "headline": "单机与构建节点运行正常",
+  "alert": null,
+  "account": {
+    "label": "开发订阅池",
+    "plan": "Pro",
+    "weekly": {
+      "pct": 28.0,
+      "remaining_pct": 72.0
+    },
+    "five": {
+      "pct": 16.0,
+      "remaining_pct": 84.0
+    },
+    "fetched_at": 1796542641,
+    "stale": false
+  },
+  "limits": {
+    "near": 80,
+    "bad": 95
+  },
+  "today": {
+    "dispatched": 3,
+    "done": 3,
+    "cost": 4.2
+  },
+  "pacing": {
+    "target": 45,
+    "text": "本周配额节奏健康"
+  },
+  "jobs": [],
+  "running": [],
+  "reports": [
+    {
+      "run_id": "demo-run-1",
+      "title": "REST API 游标分页基准压测与回归校验",
+      "kind_name": "工程研发",
+      "status": "succeeded",
+      "finished_at": 1796539161,
+      "duration_s": 142,
+      "cost_usd": 0.64,
+      "error": null
+    }
+  ],
+  "accounts": [
+    {
+      "id": "main",
+      "label": "默认账号",
+      "plan": "Pro",
+      "weekly_pct": 28.5,
+      "enabled": true,
+      "current": true
+    }
+  ],
+  "machines": [
+    {
+      "id": "local",
+      "name": "Dev Workstation",
+      "connected": true,
+      "enabled": true,
+      "note": "主力开发工作站 · 24 GB · 512 GB SSD"
+    },
+    {
+      "id": "linux-box",
+      "name": "Linux Build Node",
+      "connected": true,
+      "enabled": true,
+      "note": "持续集成与测试构建 · 32 GB · 1 TB SSD"
+    }
+  ],
+  "kinds": [
+    {
+      "id": "code",
+      "name": "代码研发",
+      "risk": "low",
+      "resource": "local",
+      "note": "仓库开发与自动化测试",
+      "available": true,
+      "enabled": true
+    }
+  ],
+  "alert_cfg": {
+    "near": true,
+    "exhausted": true
+  },
+  "usage": {
+    "accounts": [],
+    "target": 50,
+    "tokens": 24000000
+  }
+}

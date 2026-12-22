@@ -1,0 +1,11 @@
+node_modules/
+generated-services/
+logs/
+.env
+.env.*
+!.env.example
+auth*.json
+*cookies*.json
+.DS_Store
+*.bak*
+*.log

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 小镇</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230071e3%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%225.5%22 fill=%22%23ffffff%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/v4/style.css">
+</head>
+<body>
+
+<header class="nav" id="topbar">
+  <div class="nav-in">
+    <div class="brand">
+      <button class="brand-btn" data-nav="overview" type="button">AI 小镇</button>
+      <span class="brand-sub" id="topPulse">正在同步系统状态…</span>
+    </div>
+
+    <nav class="tabs" id="mainNav" aria-label="主视图">
+      <button class="tab is-on" data-nav="overview" type="button">总览</button>
+      <button class="tab" data-nav="work" type="button">会话与预览</button>
+      <button class="tab" data-nav="matrix" type="button">能力与项目</button>
+      <button class="tab" data-nav="schedule" type="button">排班与巡检</button>
+      <button class="tab" data-nav="infra" type="button">机房画廊</button>
+      <span class="tab-ind" id="navInd" aria-hidden="true"></span>
+    </nav>
+
+    <div class="nav-right">
+      <button class="pill-search" id="searchTrigger" type="button" title="按 / 键快速搜索">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8L17 17"/></svg>
+        <span>搜索服务与端口 · /</span>
+      </button>
+      <div class="hub-wrap" id="hubCapsule"></div>
+    </div>
+  </div>
+</header>
+
+<main class="page" id="viewport">
+  <!-- 视图 1：总览 -->
+  <div class="view-pane" id="view-overview">
+    <div class="stack">
+      <div class="warn-bar" id="warnBar" hidden></div>
+
+      <!-- 第一层：算力与存储节点矩阵 -->
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2>算力与存储阵列<span class="panel-sub">点击任意设备进入单机大图画廊与驻机服务</span></h2></div>
+          <button class="more-link" data-nav="infra" type="button">进入单机大图画廊 ›</button>
+        </div>
+        <div class="fleet-grid" id="fleetGrid"></div>
+      </section>
+
+      <!-- 第二层：左实时协同流水 + 右算力与排班 -->
+      <div class="mid-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>实时协同流水<span class="panel-sub" id="ovFeedSub">桌面端与移动端实时会话同步</span></h2></div>
+            <button class="more-link" data-nav="work" type="button">全部会话与消息流 ›</button>
+          </div>
+          <div class="kpi-strip" id="ovKpiStrip"></div>
+          <ul class="feed-list" id="ovFeedList"></ul>
+        </section>
+
+        <div class="right-stack">
+          <section class="panel" id="ovQuotaCard"></section>
+          <section class="panel" id="ovSleepCard"></section>
+        </div>
+      </div>
+
+      <!-- 第三层：存储空间 + 核心工作台直达 -->
+      <div class="bot-grid">
+        <section class="panel" id="ovStorageCard"></section>
+        <section class="panel" id="ovAppsCard"></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 视图 2：会话与消息实时预览 -->
+  <div class="view-pane" id="view-work" hidden>
+    <div class="stack">
+      <header class="view-head">
+        <div>
+          <h1>本地 AI 会话与消息预览</h1>
+          <p class="view-sub">原生扫描本机 Antigravity、Claude Code 与 Codex CLI 会话，点击任意会话即可在右侧预览最近对话流</p>
+        </div>
+      </header>
+
+      <section class="panel" id="workKpiPanel"></section>
+
+      <div class="work-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <div><h2>本地活跃会话<span class="panel-sub" id="agySub">按最近活跃排序</span></h2></div>
+          </div>
+          <ul class="feed-list" id="agyList"></ul>
+        </section>
+
+        <div class="right-stack">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h2>会话消息实时预览<span class="panel-sub" id="previewSub">点击左侧任意会话加载最近消息流</span></h2></div>
+            </div>
+            <div id="sessionPreviewBox" class="feed-list"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 视图 3：能力与项目 -->
+  <div class="view-pane" id="view-matrix" hidden>
+    <div class="stack">
+      <header class="view-head">
+        <div>
+          <h1>能力与项目</h1>
+          <p class="view-sub" id="matrixSub">本地项目盘面与自动化技能矩阵</p>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2>工作区项目盘面<span class="panel-sub">点击行查看驻守守护进程，右侧一键打开本地服务</span></h2></div>
+        </div>
+        <ul class="proj-list" id="projectRows"></ul>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2>自动化能力与技能矩阵<span class="panel-sub" id="capSub">近 7 天真实调用统计</span></h2></div>
+        </div>
+        <div class="cap-grid" id="capGrid"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 视图 4：排班与巡检 -->
+  <div class="view-pane" id="view-schedule" hidden>
+    <div class="stack">
+      <header class="view-head">
+        <div>
+          <h1>排班与巡检</h1>
+          <p class="view-sub">24 小时运行排班、定时任务触发记录与高频后台哨兵</p>
+        </div>
+      </header>
+
+      <section class="panel" id="timelinePanel"></section>
+
+      <div class="bot-grid">
+        <section class="panel" id="sleepFullPanel"></section>
+        <section class="panel" id="pushPanel"></section>
+      </div>
+
+      <section class="panel" id="patrolPanel"></section>
+    </div>
+  </div>
+
+  <!-- 视图 5：机房画廊（继承 fleet 苹果单机画廊 + 全览对比 + 驻机名册） -->
+  <div class="view-pane" id="view-infra" hidden>
+    <div class="stack">
+      <div class="infra-toolbar">
+        <div class="seg" id="infraSeg" role="tablist" aria-label="机房视图切换">
+          <span class="seg-pill" id="infraSegPill" aria-hidden="true"></span>
+          <button class="seg-btn is-on" data-imode="stage" type="button">单机画廊</button>
+          <button class="seg-btn" id="infraCompareBtn" data-imode="compare" type="button">节点并排对比</button>
+        </div>
+      </div>
+
+      <div id="infraStageWrap" class="stack">
+        <section class="panel gallery-panel">
+          <header class="gal-head">
+            <p class="gal-eyebrow" id="infraEyebrow">在线主力节点</p>
+            <h1 class="gal-title" id="infraTitle">本地工作站</h1>
+            <p class="gal-role" id="infraSub">正在读取实时硬件指标…</p>
+          </header>
+
+          <div class="gal-stage" id="galStage">
+            <div class="gal-track" id="galTrack"></div>
+          </div>
+
+          <div id="infraNasVols" class="nas-vol-strip" hidden></div>
+
+          <div class="gal-stats" id="infraStats"></div>
+
+          <div class="gal-pager">
+            <button class="paddle" id="infraPrev" type="button" aria-label="上一台">
+              <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M21.6 11.4 15 18l6.6 6.6"/></svg>
+            </button>
+            <div class="dots" id="infraDots"></div>
+            <button class="paddle" id="infraNext" type="button" aria-label="下一台">
+              <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M14.4 11.4 21 18l-6.6 6.6"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel" id="infraHubRuns" hidden></section>
+        <section class="panel" id="infraRoster"></section>
+      </div>
+
+      <section class="panel" id="infraCompareWrap" hidden></section>
+    </div>
+  </div>
+</main>
+
+<!-- 右侧详情抽屉 -->
+<div class="backdrop" id="drawerBackdrop" hidden></div>
+<aside class="drawer" id="detailDrawer" aria-hidden="true" hidden>
+  <div class="drawer-head">
+    <span class="drawer-kicker" id="drawerKicker">详情</span>
+    <button class="close-btn" id="drawerClose" type="button" aria-label="关闭">×</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- 全局搜索弹窗 -->
+<div class="modal-mask" id="spotlightMask" hidden>
+  <div class="modal-box" role="dialog" aria-label="全局搜索">
+    <div class="modal-input-row">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8L17 17"/></svg>
+      <input id="spotlightInput" type="text" placeholder="搜索设备、守护服务、独立项目或端口号（如 :8886）" autocomplete="off">
+      <button class="close-btn" id="spotlightClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-results" id="spotlightResults"></div>
+  </div>
+</div>
+
+<!-- 报告原图灯箱 -->
+<div class="lightbox" id="lightbox" hidden>
+  <button class="close-btn lb-close" id="lightboxClose" type="button" aria-label="关闭">×</button>
+  <img id="lightboxImg" alt="日报原图">
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="/v4/app.js"></script>
+</body>
+</html>

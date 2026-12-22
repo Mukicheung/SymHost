@@ -1,0 +1,838 @@
+{
+  "schema_version": "1.0",
+  "currency": "USD",
+  "unit": "per_1m_tokens",
+  "usd_to_cny": 7.25,
+  "updated_at": "2026-12-22",
+  "models": {
+    "claude-opus-5-6": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 5.6",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 5.0,
+      "cache_write_1h": 8.0,
+      "cache_read": 0.2
+    },
+    "claude-opus-5-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 5.5",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 5.0,
+      "cache_write_1h": 8.0,
+      "cache_read": 0.2
+    },
+    "claude-opus-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 5",
+      "input": 5.0,
+      "output": 25.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.5
+    },
+    "claude-opus-4-8": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 4.8",
+      "input": 5.0,
+      "output": 25.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.5
+    },
+    "claude-opus-4-7": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 4.7",
+      "input": 5.0,
+      "output": 25.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.5
+    },
+    "claude-opus-4-6": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 4.6",
+      "input": 5.0,
+      "output": 25.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.5
+    },
+    "claude-opus-4-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 4.5",
+      "input": 5.0,
+      "output": 25.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.5
+    },
+    "claude-opus-4-1": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 4.1",
+      "input": 15.0,
+      "output": 75.0,
+      "cache_write": 18.75,
+      "cache_write_1h": 30.0,
+      "cache_read": 1.5
+    },
+    "claude-opus-4": {
+      "vendor": "Anthropic",
+      "family": "Claude Opus 4",
+      "input": 15.0,
+      "output": 75.0,
+      "cache_write": 18.75,
+      "cache_write_1h": 30.0,
+      "cache_read": 1.5
+    },
+    "claude-sonnet-5-6": {
+      "vendor": "Anthropic",
+      "family": "Claude Sonnet 5.6",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.1
+    },
+    "claude-sonnet-5-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Sonnet 5.5",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.1
+    },
+    "claude-sonnet-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Sonnet 5",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.2
+    },
+    "claude-sonnet-4-6": {
+      "vendor": "Anthropic",
+      "family": "Claude Sonnet 4.6",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.75,
+      "cache_write_1h": 6.0,
+      "cache_read": 0.3
+    },
+    "claude-sonnet-4-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Sonnet 4.5",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.75,
+      "cache_write_1h": 6.0,
+      "cache_read": 0.3
+    },
+    "claude-sonnet-4": {
+      "vendor": "Anthropic",
+      "family": "Claude Sonnet 4",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.75,
+      "cache_write_1h": 6.0,
+      "cache_read": 0.3
+    },
+    "claude-3-7-sonnet": {
+      "vendor": "Anthropic",
+      "family": "Claude 3.7 Sonnet",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.75,
+      "cache_write_1h": 6.0,
+      "cache_read": 0.3
+    },
+    "claude-3-5-sonnet": {
+      "vendor": "Anthropic",
+      "family": "Claude 3.5 Sonnet",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.75,
+      "cache_write_1h": 6.0,
+      "cache_read": 0.3
+    },
+    "claude-haiku-5-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Haiku 5.5",
+      "input": 0.1,
+      "output": 0.5,
+      "cache_write": 0.125,
+      "cache_write_1h": 0.2,
+      "cache_read": 0.01
+    },
+    "claude-haiku-4-5": {
+      "vendor": "Anthropic",
+      "family": "Claude Haiku 4.5",
+      "input": 1.0,
+      "output": 5.0,
+      "cache_write": 1.25,
+      "cache_write_1h": 2.0,
+      "cache_read": 0.1
+    },
+    "claude-3-5-haiku": {
+      "vendor": "Anthropic",
+      "family": "Claude 3.5 Haiku",
+      "input": 0.8,
+      "output": 4.0,
+      "cache_write": 1.0,
+      "cache_write_1h": 1.6,
+      "cache_read": 0.08
+    },
+    "gemini-4-carbon": {
+      "vendor": "Google",
+      "family": "Gemini 4 Carbon",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 4.0,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.2
+    },
+    "gemini-4-carbon-high": {
+      "vendor": "Google",
+      "family": "Gemini 4 Carbon",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 4.0,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.2
+    },
+    "gemini-4-carbon-medium": {
+      "vendor": "Google",
+      "family": "Gemini 4 Carbon",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 4.0,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.2
+    },
+    "gemini-4-carbon-low": {
+      "vendor": "Google",
+      "family": "Gemini 4 Carbon",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 4.0,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.2
+    },
+    "gemini-4-argon": {
+      "vendor": "Google",
+      "family": "Gemini 4 Argon",
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write": 4.0,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.2
+    },
+    "gemini-4-neon": {
+      "vendor": "Google",
+      "family": "Gemini 4 Neon",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.0,
+      "cache_write_1h": 3.0,
+      "cache_read": 0.15
+    },
+    "gemini-4-neon-xhigh": {
+      "vendor": "Google",
+      "family": "Gemini 4 Neon",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.0,
+      "cache_write_1h": 3.0,
+      "cache_read": 0.15
+    },
+    "gemini-4-neon-high": {
+      "vendor": "Google",
+      "family": "Gemini 4 Neon",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.0,
+      "cache_write_1h": 3.0,
+      "cache_read": 0.15
+    },
+    "gemini-4-neon-medium": {
+      "vendor": "Google",
+      "family": "Gemini 4 Neon",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.0,
+      "cache_write_1h": 3.0,
+      "cache_read": 0.15
+    },
+    "gemini-4-neon-low": {
+      "vendor": "Google",
+      "family": "Gemini 4 Neon",
+      "input": 3.0,
+      "output": 15.0,
+      "cache_write": 3.0,
+      "cache_write_1h": 3.0,
+      "cache_read": 0.15
+    },
+    "gemini-4-hydrogen": {
+      "vendor": "Google",
+      "family": "Gemini 4 Hydrogen",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-4-hydrogen-high": {
+      "vendor": "Google",
+      "family": "Gemini 4 Hydrogen",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-4-hydrogen-medium": {
+      "vendor": "Google",
+      "family": "Gemini 4 Hydrogen",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-4-hydrogen-low": {
+      "vendor": "Google",
+      "family": "Gemini 4 Hydrogen",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-4-hydrogen-tiered-high": {
+      "vendor": "Google",
+      "family": "Gemini 4 Hydrogen",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-4-hydrogen-tiered-xhigh": {
+      "vendor": "Google",
+      "family": "Gemini 4 Hydrogen",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-4-helium": {
+      "vendor": "Google",
+      "family": "Gemini 4 Helium",
+      "input": 1.5,
+      "output": 7.5,
+      "cache_write": 1.5,
+      "cache_write_1h": 1.5,
+      "cache_read": 0.075
+    },
+    "gemini-3.1-pro": {
+      "vendor": "Google",
+      "family": "Gemini 3.1 Pro",
+      "input": 2.0,
+      "output": 12.0,
+      "cache_write": 2.0,
+      "cache_write_1h": 2.0,
+      "cache_read": 0.2
+    },
+    "gemini-3-pro": {
+      "vendor": "Google",
+      "family": "Gemini 3 Pro",
+      "input": 2.0,
+      "output": 12.0,
+      "cache_write": 2.0,
+      "cache_write_1h": 2.0,
+      "cache_read": 0.2
+    },
+    "gemini-3-flash": {
+      "vendor": "Google",
+      "family": "Gemini 3 Flash",
+      "input": 0.5,
+      "output": 3.0,
+      "cache_write": 0.5,
+      "cache_write_1h": 0.5,
+      "cache_read": 0.05
+    },
+    "gemini-2.5-pro": {
+      "vendor": "Google",
+      "family": "Gemini 2.5 Pro",
+      "input": 1.25,
+      "output": 10.0,
+      "cache_write": 1.25,
+      "cache_write_1h": 1.25,
+      "cache_read": 0.125
+    },
+    "gemini-2.5-flash": {
+      "vendor": "Google",
+      "family": "Gemini 2.5 Flash",
+      "input": 0.3,
+      "output": 2.5,
+      "cache_write": 0.3,
+      "cache_write_1h": 0.3,
+      "cache_read": 0.03
+    },
+    "gemini-2.5-flash-lite": {
+      "vendor": "Google",
+      "family": "Gemini 2.5 Flash-Lite",
+      "input": 0.1,
+      "output": 0.4,
+      "cache_write": 0.1,
+      "cache_write_1h": 0.1,
+      "cache_read": 0.01
+    },
+    "gemini-2.0-flash": {
+      "vendor": "Google",
+      "family": "Gemini 2.0 Flash",
+      "input": 0.15,
+      "output": 0.6,
+      "cache_write": 0.15,
+      "cache_write_1h": 0.15,
+      "cache_read": 0.0375
+    },
+    "gpt-6.3": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.3",
+      "input": 8.0,
+      "output": 40.0,
+      "cache_write": 10.0,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.4
+    },
+    "gpt-6.3-astra": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.3 Astra",
+      "input": 8.0,
+      "output": 40.0,
+      "cache_write": 10.0,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.4
+    },
+    "gpt-6.2-astra": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.2 Astra",
+      "input": 8.0,
+      "output": 40.0,
+      "cache_write": 10.0,
+      "cache_write_1h": 10.0,
+      "cache_read": 0.4
+    },
+    "gpt-6.2-sol": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.2 Sol",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 2.5,
+      "cache_read": 0.1
+    },
+    "gpt-6.1": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.1",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 2.5,
+      "cache_read": 0.1
+    },
+    "gpt-6.1-sol": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.1 Sol",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 2.5,
+      "cache_read": 0.1
+    },
+    "gpt-6.1-terra": {
+      "vendor": "OpenAI",
+      "family": "GPT-6.1 Terra",
+      "input": 1.0,
+      "output": 5.0,
+      "cache_write": 1.25,
+      "cache_write_1h": 1.25,
+      "cache_read": 0.05
+    },
+    "gpt-6": {
+      "vendor": "OpenAI",
+      "family": "GPT-6",
+      "input": 10.0,
+      "output": 50.0,
+      "cache_write": 12.5,
+      "cache_write_1h": 12.5,
+      "cache_read": 1.0
+    },
+    "gpt-6-astra": {
+      "vendor": "OpenAI",
+      "family": "GPT-6 Astra",
+      "input": 10.0,
+      "output": 50.0,
+      "cache_write": 12.5,
+      "cache_write_1h": 12.5,
+      "cache_read": 1.0
+    },
+    "gpt-6-sol": {
+      "vendor": "OpenAI",
+      "family": "GPT-6 Sol",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 2.5,
+      "cache_read": 0.2
+    },
+    "gpt-6-luna": {
+      "vendor": "OpenAI",
+      "family": "GPT-6 Luna",
+      "input": 0.1,
+      "output": 0.5,
+      "cache_write": 0.125,
+      "cache_write_1h": 0.125,
+      "cache_read": 0.01
+    },
+    "gpt-5.6": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.6",
+      "input": 5.0,
+      "output": 30.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 6.25,
+      "cache_read": 0.5
+    },
+    "gpt-5.6-sol": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.6 Sol",
+      "input": 5.0,
+      "output": 30.0,
+      "cache_write": 6.25,
+      "cache_write_1h": 6.25,
+      "cache_read": 0.5
+    },
+    "gpt-5.6-terra": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.6 Terra",
+      "input": 2.0,
+      "output": 12.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 2.5,
+      "cache_read": 0.2
+    },
+    "gpt-5.6-luna": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.6 Luna",
+      "input": 0.2,
+      "output": 1.2,
+      "cache_write": 0.25,
+      "cache_write_1h": 0.25,
+      "cache_read": 0.02
+    },
+    "gpt-5.5": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.5",
+      "input": 5.0,
+      "output": 30.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.5
+    },
+    "gpt-5.4": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.4",
+      "input": 2.5,
+      "output": 15.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.25
+    },
+    "gpt-5.3-codex": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.3 Codex",
+      "input": 1.75,
+      "output": 14.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.175
+    },
+    "gpt-5.2": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.2",
+      "input": 1.75,
+      "output": 14.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.175
+    },
+    "gpt-5.2-codex": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.2 Codex",
+      "input": 1.75,
+      "output": 14.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.175
+    },
+    "gpt-5.1": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.1",
+      "input": 1.25,
+      "output": 10.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.125
+    },
+    "gpt-5.1-codex": {
+      "vendor": "OpenAI",
+      "family": "GPT-5.1 Codex",
+      "input": 1.25,
+      "output": 10.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.125
+    },
+    "gpt-5": {
+      "vendor": "OpenAI",
+      "family": "GPT-5",
+      "input": 1.25,
+      "output": 10.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.125
+    },
+    "gpt-5-mini": {
+      "vendor": "OpenAI",
+      "family": "GPT-5 Mini",
+      "input": 0.25,
+      "output": 2.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.025
+    },
+    "gpt-4.1": {
+      "vendor": "OpenAI",
+      "family": "GPT-4.1",
+      "input": 2.0,
+      "output": 8.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.5
+    },
+    "gpt-4.1-mini": {
+      "vendor": "OpenAI",
+      "family": "GPT-4.1 Mini",
+      "input": 0.4,
+      "output": 1.6,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.1
+    },
+    "gpt-4o": {
+      "vendor": "OpenAI",
+      "family": "GPT-4o",
+      "input": 2.5,
+      "output": 10.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 1.25
+    },
+    "gpt-4o-mini": {
+      "vendor": "OpenAI",
+      "family": "GPT-4o Mini",
+      "input": 0.15,
+      "output": 0.6,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.075
+    },
+    "gpt-reserve": {
+      "vendor": "OpenAI",
+      "family": "GPT Reserve",
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write": 2.5,
+      "cache_write_1h": 2.5,
+      "cache_read": 0.2
+    },
+    "codex": {
+      "vendor": "OpenAI",
+      "family": "OpenAI Codex",
+      "input": 1.25,
+      "output": 10.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.125
+    },
+    "o3": {
+      "vendor": "OpenAI",
+      "family": "OpenAI o3",
+      "input": 2.0,
+      "output": 8.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.5
+    },
+    "o3-pro": {
+      "vendor": "OpenAI",
+      "family": "OpenAI o3-pro",
+      "input": 20.0,
+      "output": 80.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 5.0
+    },
+    "o3-mini": {
+      "vendor": "OpenAI",
+      "family": "OpenAI o3-mini",
+      "input": 1.1,
+      "output": 4.4,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.275
+    },
+    "o4-mini": {
+      "vendor": "OpenAI",
+      "family": "OpenAI o4-mini",
+      "input": 1.1,
+      "output": 4.4,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.275
+    },
+    "o1": {
+      "vendor": "OpenAI",
+      "family": "OpenAI o1",
+      "input": 15.0,
+      "output": 60.0,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 7.5
+    },
+    "deepseek-r1": {
+      "vendor": "Open-Source",
+      "family": "DeepSeek R1",
+      "input": 0.55,
+      "output": 2.19,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.14
+    },
+    "deepseek-v3": {
+      "vendor": "Open-Source",
+      "family": "DeepSeek V3",
+      "input": 0.28,
+      "output": 0.42,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.028
+    },
+    "deepseek-chat": {
+      "vendor": "Open-Source",
+      "family": "DeepSeek Chat",
+      "input": 0.28,
+      "output": 0.42,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.028
+    },
+    "qwen3": {
+      "vendor": "Open-Source",
+      "family": "Qwen 3",
+      "input": 0.4,
+      "output": 1.2,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.04
+    },
+    "llama-4": {
+      "vendor": "Open-Source",
+      "family": "Llama 4",
+      "input": 0.3,
+      "output": 0.9,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.03
+    },
+    "glm-5": {
+      "vendor": "Open-Source",
+      "family": "GLM-5",
+      "input": 1.0,
+      "output": 3.2,
+      "cache_write": 0.0,
+      "cache_write_1h": 0.0,
+      "cache_read": 0.2
+    }
+  },
+  "prefix_fallbacks": [
+    {"prefix": "claude-opus-5", "target": "claude-opus-5-5"},
+    {"prefix": "claude-opus-4", "target": "claude-opus-4-6"},
+    {"prefix": "claude-opus", "target": "claude-opus-4-6"},
+    {"prefix": "claude-sonnet-5", "target": "claude-sonnet-5-5"},
+    {"prefix": "claude-sonnet-4", "target": "claude-sonnet-4-6"},
+    {"prefix": "claude-sonnet", "target": "claude-sonnet-4-6"},
+    {"prefix": "claude-haiku-5", "target": "claude-haiku-5-5"},
+    {"prefix": "claude-haiku", "target": "claude-haiku-4-5"},
+    {"prefix": "claude-fable", "target": "claude-opus-5"},
+    {"prefix": "claude-mythos", "target": "claude-opus-5"},
+    {"prefix": "claude-", "target": "claude-sonnet-4-6"},
+    {"prefix": "gemini-4-carbon", "target": "gemini-4-carbon"},
+    {"prefix": "gemini-4-argon", "target": "gemini-4-argon"},
+    {"prefix": "gemini-4-neon", "target": "gemini-4-neon"},
+    {"prefix": "gemini-4-hydrogen", "target": "gemini-4-hydrogen"},
+    {"prefix": "gemini-4-helium", "target": "gemini-4-helium"},
+    {"prefix": "gemini-helium", "target": "gemini-4-helium"},
+    {"prefix": "gemini-4", "target": "gemini-4-neon"},
+    {"prefix": "model_placeholder_", "target": "gemini-4-neon"},
+    {"prefix": "gemini-3.1-pro", "target": "gemini-3.1-pro"},
+    {"prefix": "gemini-3-pro", "target": "gemini-3-pro"},
+    {"prefix": "gemini-3", "target": "gemini-3-flash"},
+    {"prefix": "gemini-2.5-pro", "target": "gemini-2.5-pro"},
+    {"prefix": "gemini-2.5-flash-lite", "target": "gemini-2.5-flash-lite"},
+    {"prefix": "gemini-2.5-flash", "target": "gemini-2.5-flash"},
+    {"prefix": "gemini-2.0-flash", "target": "gemini-2.0-flash"},
+    {"prefix": "gemini-", "target": "gemini-2.5-pro"},
+    {"prefix": "gpt-6.3", "target": "gpt-6.3"},
+    {"prefix": "gpt-6.2-sol", "target": "gpt-6.2-sol"},
+    {"prefix": "gpt-6.2", "target": "gpt-6.2-astra"},
+    {"prefix": "gpt-6.1-terra", "target": "gpt-6.1-terra"},
+    {"prefix": "gpt-6.1", "target": "gpt-6.1-sol"},
+    {"prefix": "gpt-6-sol", "target": "gpt-6-sol"},
+    {"prefix": "gpt-6-luna", "target": "gpt-6-luna"},
+    {"prefix": "gpt-6", "target": "gpt-6-astra"},
+    {"prefix": "gpt-5.6-terra", "target": "gpt-5.6-terra"},
+    {"prefix": "gpt-5.6-luna", "target": "gpt-5.6-luna"},
+    {"prefix": "gpt-5.6", "target": "gpt-5.6"},
+    {"prefix": "gpt-5.5", "target": "gpt-5.5"},
+    {"prefix": "gpt-5.4", "target": "gpt-5.4"},
+    {"prefix": "gpt-5.3", "target": "gpt-5.3-codex"},
+    {"prefix": "gpt-5.2", "target": "gpt-5.2"},
+    {"prefix": "gpt-5.1", "target": "gpt-5.1"},
+    {"prefix": "gpt-5-mini", "target": "gpt-5-mini"},
+    {"prefix": "gpt-5", "target": "gpt-5"},
+    {"prefix": "gpt-4.1-mini", "target": "gpt-4.1-mini"},
+    {"prefix": "gpt-4.1", "target": "gpt-4.1"},
+    {"prefix": "gpt-4o-mini", "target": "gpt-4o-mini"},
+    {"prefix": "gpt-4o", "target": "gpt-4o"},
+    {"prefix": "gpt-", "target": "gpt-5.2"},
+    {"prefix": "codex", "target": "codex"},
+    {"prefix": "o4-mini", "target": "o4-mini"},
+    {"prefix": "o3-pro", "target": "o3-pro"},
+    {"prefix": "o3-mini", "target": "o3-mini"},
+    {"prefix": "o3", "target": "o3"},
+    {"prefix": "o1", "target": "o1"},
+    {"prefix": "deepseek-r1", "target": "deepseek-r1"},
+    {"prefix": "deepseek-reasoner", "target": "deepseek-r1"},
+    {"prefix": "deepseek", "target": "deepseek-v3"},
+    {"prefix": "qwen", "target": "qwen3"},
+    {"prefix": "llama", "target": "llama-4"},
+    {"prefix": "glm", "target": "glm-5"}
+  ]
+}

@@ -1,0 +1,27 @@
+# macOS & OS
+.DS_Store
+._*
+
+# Build & Xcode
+DerivedData/
+build/
+.build*/
+xcuserdata/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Node & Python
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local User Config & Secrets
+.env
+config/hosts.json
+web-console/catalog.json
+web-console/state/
+gateway/launchd/*.local.plist
+*.bak*

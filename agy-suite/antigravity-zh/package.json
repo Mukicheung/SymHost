@@ -1,0 +1,17 @@
+{
+  "name": "antigravity-zh",
+  "version": "1.0.0",
+  "description": "Google Antigravity macOS 桌面端无损 CDP 实时中文汉化套件（零依赖 Node.js 引擎 + Swift 原生菜单栏应用）",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node engine/server.mjs",
+    "cli": "node scripts/cli.mjs",
+    "test": "node --test test/injector.test.mjs",
+    "build:app": "bash menubar/build.sh"
+  }
+}

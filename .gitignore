@@ -1,0 +1,40 @@
+# macOS & OS
+.DS_Store
+._*
+Thumbs.db
+
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Build Artifacts
+build/
+dist/
+.build*/
+DerivedData/
+*.xcarchive
+*.ipa
+.next/
+.next-*/
+out/
+
+# Local Runtime Secrets, Databases & Logs
+.env
+.env.local
+*.local.json
+hosts.json
+auth.json
+google-cookies.json
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.log
+data/
+backups/
+_backup/

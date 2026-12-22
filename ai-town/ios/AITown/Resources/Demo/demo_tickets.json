@@ -1,0 +1,35 @@
+{
+  "tickets": [
+    {
+      "id": "T-101",
+      "title": "支持单条普通引用自动弹起软键盘秒回",
+      "messages": 3,
+      "bot": "main",
+      "bot_name": "主力助手",
+      "category": "客户端交互",
+      "created": 1796535561,
+      "updated": 1796542161,
+      "stage": "已完成"
+    }
+  ],
+  "stages": [
+    "待处理",
+    "进行中",
+    "已完成"
+  ],
+  "lmd": {
+    "name": "需求看板",
+    "board": "default",
+    "counts": {
+      "done": 12,
+      "open": 1
+    },
+    "success_rate": 1.0,
+    "stages": [
+      "待处理",
+      "进行中",
+      "已完成"
+    ],
+    "recent": []
+  }
+}

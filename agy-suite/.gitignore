@@ -1,0 +1,24 @@
+# Dependencies & Build Outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+generated-services/
+**/generated-services/
+logs/
+**/logs/
+
+# Local Environment & Runtime Secrets
+.env
+.env.*
+!.env.example
+**/auth*.json
+**/*cookies*.json
+
+# OS & Temporary Backup Files
+.DS_Store
+**/.DS_Store
+*.bak*
+**/*.bak*
+*.log
+**/*.log

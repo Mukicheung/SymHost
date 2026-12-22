@@ -1,0 +1,23 @@
+{
+  "com.example.aitown.gate": {
+    "name": "AI 小镇同步网关",
+    "job": "iOS 与桌面端双向同步网关",
+    "desc": "提供设备鉴权、实时对话同步、语音播报与本地 Token 用量统计。",
+    "family": "aitown",
+    "web": true
+  },
+  "com.example.aitown.console": {
+    "name": "AI 小镇桌面总控台",
+    "job": "日光亮色系多机总控面板",
+    "desc": "聚合本机与集群算力、守护服务、活跃会话与排班时间轴。",
+    "family": "aitown",
+    "web": true
+  },
+  "com.example.aitown.fleet": {
+    "name": "Fleet 算力画廊服务",
+    "job": "多机实时硬件指标轮询与画廊展示",
+    "desc": "采集各节点 CPU、统一内存、GPU 与磁盘状态。",
+    "family": "aitown",
+    "web": true
+  }
+}

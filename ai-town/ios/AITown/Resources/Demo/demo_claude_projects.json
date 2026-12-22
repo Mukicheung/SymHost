@@ -1,0 +1,22 @@
+{
+  "projects": [
+    {
+      "machine": "local",
+      "cwd": "~/Projects/api-gateway",
+      "name": "api-gateway",
+      "last": 1796542461000
+    },
+    {
+      "machine": "local",
+      "cwd": "~/Projects/web-dashboard",
+      "name": "web-dashboard",
+      "last": 1796539161000
+    },
+    {
+      "machine": "linux-box",
+      "cwd": "~/Projects/memory-index",
+      "name": "memory-index",
+      "last": 1796535561000
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作站</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<nav class="nav"><div class="nav-in">
+  <span class="nav-brand">工作站</span>
+  <div class="seg seg-sm" id="viewseg" role="radiogroup" aria-label="视图">
+    <span class="seg-pill" id="view-pill" aria-hidden="true"></span>
+    <button type="button" class="seg-btn" data-view="all" role="radio">全览</button>
+    <button type="button" class="seg-btn" data-view="one" role="radio">单台</button>
+  </div>
+  <span class="nav-state" id="nav-state"></span>
+</div></nav>
+
+<main class="screen">
+  <section class="overview" id="overview" hidden>
+    <h1 class="ov-title">全部机器</h1>
+    <p class="ov-sub" id="ov-sub">正在读取状态…</p>
+    <div class="cmp-scroll"><div class="cmp" id="cmp" role="table" aria-label="全部机器的实时占用"></div></div>
+  </section>
+
+  <div class="single" id="single">
+  <header class="head">
+    <p class="eyebrow" id="eyebrow" data-anim>—</p>
+    <h1 class="title" id="title" data-anim>工作站</h1>
+    <p class="now" id="now" data-anim aria-live="polite">正在读取状态…</p>
+  </header>
+
+  <section class="gallery" aria-roledescription="carousel" aria-label="工作站">
+    <div class="stage" id="stage">
+      <div class="track" id="track"></div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <h2 class="sr-only">实时占用</h2>
+    <div class="stats" id="stats" data-anim></div>
+    <div class="pager">
+      <button class="paddle paddle-prev" id="prev" aria-label="上一台">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M21.6 11.4 15 18l6.6 6.6"/></svg>
+      </button>
+      <nav class="dots" id="dots" aria-label="选择机器"></nav>
+      <button class="paddle paddle-next" id="next" aria-label="下一台">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M14.4 11.4 21 18l-6.6 6.6"/></svg>
+      </button>
+    </div>
+    <div class="panel" id="panel">
+      <div class="seg" id="seg" role="radiogroup" aria-label="节点工作模式" hidden><span class="seg-pill" id="seg-pill" aria-hidden="true"></span></div>
+      <p class="meta" id="meta"></p>
+      <div class="lockrow" id="lockrow" hidden>
+        <span class="lock-title">锁定当前模式</span>
+        <button class="switch" id="lock" role="switch" aria-checked="false" aria-label="锁定当前模式"><span></span></button>
+      </div>
+    </div>
+  </div>
+  </div>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title">节点还有任务正在执行</h3>
+    <p id="modal-body"></p>
+    <div class="actions">
+      <button class="btn btn-secondary" id="modal-cancel">取消</button>
+      <button class="btn btn-primary" id="modal-ok">仍然切换</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

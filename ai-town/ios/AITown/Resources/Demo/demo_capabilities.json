@@ -1,0 +1,49 @@
+{
+  "cards": [
+    {
+      "id": "health",
+      "name": "服务健康巡检",
+      "what": "自动检查主机负载、磁盘余量、网关连通性与定时任务状态",
+      "trigger": "每天 09:00",
+      "out": "~/Projects/ops/state/",
+      "last": {
+        "ts": 1796539161,
+        "text": "0 个异常",
+        "src": "定时巡检"
+      },
+      "runs_7d": 7,
+      "success_rate": 1.0,
+      "runs_basis": "按运行记录统计",
+      "notes": [],
+      "units": [
+        "local:com.example.aitown.gate"
+      ],
+      "state": "ok"
+    },
+    {
+      "id": "unit-regression",
+      "name": "单元测试自动回归",
+      "what": "拉取最新提交在隔离容器内运行全量单元测试与接口契约校验",
+      "trigger": "每次提交触发",
+      "out": "~/Projects/api-gateway/reports/",
+      "last": {
+        "ts": 1796535561,
+        "text": "142 项全部通过",
+        "src": "构建记录"
+      },
+      "runs_7d": 12,
+      "success_rate": 1.0,
+      "runs_basis": "按运行记录统计",
+      "notes": [],
+      "units": [
+        "linux-box:ci-runner.service"
+      ],
+      "state": "ok"
+    }
+  ],
+  "skill_scan": {
+    "time": 1796539161,
+    "basis": "skills scan"
+  },
+  "generated": 1796542761
+}

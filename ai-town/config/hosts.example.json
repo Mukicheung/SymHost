@@ -1,0 +1,58 @@
+{
+  "projects_dir": "~/Projects",
+  "fleet_url": "http://127.0.0.1:8800/api/fleet",
+  "hub_url": "",
+  "launchd_prefixes": [],
+  "hosts": [
+    {
+      "id": "local",
+      "name": "Dev Laptop",
+      "code": "DV",
+      "shortRole": "主力开发机 · 会话与网关服务",
+      "role": "主力开发工作站 · 本地 AI 会话与网关守护服务",
+      "spec": "Apple Silicon · 24 GB · 512 GB SSD",
+      "kind": "mac",
+      "local": true,
+      "host": "127.0.0.1",
+      "agent_port": 18801,
+      "image": "mac-studio.webp",
+      "mounts": ["/"]
+    },
+    {
+      "id": "linux-box",
+      "name": "Linux Build Server",
+      "code": "LB",
+      "shortRole": "持续集成与自动化构建节点",
+      "role": "远程 Linux 构建服务器 · 容器编译、单元测试回归与后台队列",
+      "spec": "x86_64 · 32 GB · 1 TB SSD",
+      "kind": "linux",
+      "local": false,
+      "ssh": "build-node.local",
+      "host": "192.168.1.20",
+      "agent_port": 18801,
+      "image": "mac-mini.webp",
+      "mounts": ["/"],
+      "probe_ports": [
+        { "name": "Docker Engine", "port": 2375 },
+        { "name": "Fleet Agent", "port": 18801 }
+      ],
+      "standby_when_offline": true
+    },
+    {
+      "id": "storage-nas",
+      "name": "Storage NAS",
+      "code": "NS",
+      "shortRole": "代码备份与构建归档存储",
+      "role": "网络附加存储 · 仓库镜像备份、构建产物归档与对象存储",
+      "spec": "4-Bay Storage · 16 TB",
+      "kind": "nas-linux",
+      "nas_slots": 4,
+      "local": false,
+      "ssh": "storage-nas.local",
+      "host": "192.168.1.60",
+      "mounts": ["/", "/volume1"],
+      "standby_when_offline": true
+    }
+  ],
+  "projects": []
+}

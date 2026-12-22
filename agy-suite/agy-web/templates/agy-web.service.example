@@ -1,0 +1,36 @@
+# ==========================================================================
+# Antigravity Web (agy-web) — Linux systemd 服务模板（全路径双引号安全转义）
+#
+# 用法 A（推荐：当前登录用户级服务，与桌面端 Antigravity 共享同一 HOME 目录）：
+#   mkdir -p ~/.config/systemd/user
+#   cp templates/agy-web.service.example ~/.config/systemd/user/agy-web.service
+#   # 将下方 "/path/to/agy-web" 与 "/usr/bin/node" 替换为实际路径（运行 ./setup.sh 会自动生成）
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now agy-web.service
+#
+# 用法 B（系统级服务）：
+#   sudo cp templates/agy-web.service.example /etc/systemd/system/agy-web.service
+#   # 取消 User= 注释并改为运行 Antigravity 桌面客户端的用户名
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now agy-web.service
+# ==========================================================================
+
+[Unit]
+Description=Antigravity Web 3-Column Workspace Gateway (agy-web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 系统级部署时请取消下一行注释并填写实际用户名：
+# User=your_linux_user
+WorkingDirectory="/path/to/agy-web"
+EnvironmentFile=-"/path/to/agy-web/.env"
+Environment="NODE_ENV=production"
+ExecStart="/usr/bin/node" "/path/to/agy-web/server.js"
+Restart=always
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=default.target

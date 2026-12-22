@@ -1,0 +1,196 @@
+{
+  "nodes": [
+    {
+      "id": "local",
+      "name": "Dev Workstation",
+      "shortRole": "主力开发工作站",
+      "role": "本地 AI 会话与开发网关",
+      "spec": "24 GB 内存 · 512 GB SSD",
+      "kind": "mac",
+      "local": true,
+      "img": "mac-studio"
+    },
+    {
+      "id": "linux-box",
+      "name": "Linux Build Node",
+      "shortRole": "持续集成与测试构建",
+      "role": "远程容器编译与自动化回归节点",
+      "spec": "32 GB 内存 · 1 TB SSD",
+      "kind": "linux",
+      "local": false,
+      "img": "mac-mini"
+    }
+  ],
+  "fleet": {
+    "local": {
+      "id": "local",
+      "name": "Dev Workstation",
+      "role": "主力开发工作站",
+      "spec": "24 GB 内存 · 512 GB SSD",
+      "kind": "mac",
+      "img": "mac-studio",
+      "online": true,
+      "busy": true,
+      "assignment": "REST API 分页与缓存重构",
+      "ov": {
+        "cpu": 18,
+        "mem": [11.2, 24.0],
+        "gpu": 6,
+        "vram_unified": true
+      },
+      "services": [
+        { "name": "AI Town Gate", "up": true },
+        { "name": "Web Console", "up": true }
+      ],
+      "stats": [
+        { "label": "CPU", "value": 18, "unit": "%", "meter": 0.18 },
+        { "label": "内存", "value": "11.2 / 24", "unit": "GB", "meter": 0.47 }
+      ]
+    },
+    "linux-box": {
+      "id": "linux-box",
+      "name": "Linux Build Node",
+      "role": "持续集成与测试构建",
+      "spec": "32 GB 内存 · 1 TB SSD",
+      "kind": "linux",
+      "img": "mac-mini",
+      "online": true,
+      "busy": false,
+      "assignment": "待命 · 测试构建队列空闲",
+      "ov": {
+        "cpu": 11,
+        "mem": [12.4, 32.0],
+        "vram_unified": false
+      },
+      "services": [
+        { "name": "Docker Engine", "up": true },
+        { "name": "Fleet Agent", "up": true }
+      ],
+      "stats": [
+        { "label": "CPU", "value": 11, "unit": "%", "meter": 0.11 },
+        { "label": "内存", "value": "12.4 / 32", "unit": "GB", "meter": 0.39 }
+      ]
+    }
+  },
+  "gpu": {},
+  "disks": {
+    "local": [
+      {
+        "mount": "/",
+        "size": "512 GB",
+        "used": "215 GB",
+        "avail": "297 GB",
+        "pct": 42
+      }
+    ],
+    "linux-box": [
+      {
+        "mount": "/",
+        "size": "1.0 TB",
+        "used": "380 GB",
+        "avail": "620 GB",
+        "pct": 38
+      }
+    ]
+  },
+  "health": {
+    "diag_mtime": 1796540961,
+    "mtime": 1796540961,
+    "issues": {},
+    "latest": {
+      "time": 1796540961,
+      "text": "全部开发节点与常驻服务运行正常"
+    }
+  },
+  "crew": [
+    {
+      "id": "local:com.example.aitown.gate",
+      "machine": "local",
+      "kind": "daemon",
+      "key": "com.example.aitown.gate",
+      "name": "移动同步网关",
+      "job": "移动同步网关",
+      "desc": "提供移动端鉴权、实时会话同步与本地审片目录访问",
+      "family": "核心服务",
+      "web": true,
+      "ports": [8886],
+      "schedule": "常驻",
+      "issue_key": "",
+      "state": "on",
+      "state_text": "在岗"
+    },
+    {
+      "id": "local:com.example.aitown.console",
+      "machine": "local",
+      "kind": "daemon",
+      "key": "com.example.aitown.console",
+      "name": "桌面总控台",
+      "job": "桌面总控台",
+      "desc": "聚合本机与远程构建节点的实时负载、会话与 Token 用量",
+      "family": "核心服务",
+      "web": true,
+      "ports": [8880],
+      "schedule": "常驻",
+      "issue_key": "",
+      "state": "on",
+      "state_text": "在岗"
+    },
+    {
+      "id": "linux-box:ci-runner.service",
+      "machine": "linux-box",
+      "kind": "systemd",
+      "key": "ci-runner.service",
+      "name": "持续集成构建器",
+      "job": "持续集成构建器",
+      "desc": "执行容器化编译、单元测试回归与构建产物校验",
+      "family": "构建与测试",
+      "web": false,
+      "ports": [],
+      "schedule": "常驻",
+      "issue_key": "",
+      "state": "on",
+      "state_text": "在岗"
+    }
+  ],
+  "machines": {
+    "local": {
+      "name": "Dev Workstation",
+      "online": true,
+      "count": 2,
+      "on": 2,
+      "sick": 0
+    },
+    "linux-box": {
+      "name": "Linux Build Node",
+      "online": true,
+      "count": 1,
+      "on": 1,
+      "sick": 0
+    }
+  },
+  "projects": [
+    {
+      "name": "api-gateway",
+      "path": "~/Projects/api-gateway",
+      "days": 0,
+      "mtime": 1796542161,
+      "readme": "统一路由鉴权、游标分页缓存与限流中间件服务",
+      "hot": true
+    },
+    {
+      "name": "memory-index",
+      "path": "~/Projects/memory-index",
+      "days": 1,
+      "mtime": 1796456361,
+      "readme": "本地增量向量索引构建与毫秒级代码检索服务",
+      "hot": true
+    }
+  ],
+  "catalog": {
+    "com.example.aitown.gate": "移动同步网关",
+    "com.example.aitown.console": "桌面总控台"
+  },
+  "collected": "2026-12-06T07:39:21Z",
+  "bot_names": {},
+  "metabot": []
+}

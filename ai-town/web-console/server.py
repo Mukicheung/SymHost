@@ -1,0 +1,1015 @@
+#!/usr/bin/env python3
+"""AI 小镇桌面日光亮色总控台 v4 后端服务（默认监听 :8880）。
+
+零私人拓扑硬编码：
+- 默认无需任何外部配置，启动即自动探测并展示当前本机 Mac 的 CPU / 统一内存 / GPU / 磁盘分区、
+  用户级 LaunchAgents 守护进程、本机 Antigravity 实时会话与本地项目工作区；
+- 多机用户复制 ../config/hosts.example.json 为 ../config/hosts.json 即可扩展 2~N 台 Mac / Windows GPU / Linux / NAS 集群！
+
+用法：
+  python3 server.py [端口，默认 8880]
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+import platform
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATIC = HERE / "static"
+FLEET_DIR = HERE.parent / "fleet"
+if str(FLEET_DIR) not in sys.path:
+    sys.path.insert(0, str(FLEET_DIR))
+
+import crew as C  # noqa: E402
+import zones as Z  # noqa: E402
+try:
+    import fleet_agent  # noqa: E402
+except Exception:
+    fleet_agent = None
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("TOWN_PORT", os.environ.get("PORT", "8880")))
+CACHE_DIR = Path(os.environ.get("AITOWN_CONSOLE_CACHE", str(Path.home() / ".cache" / "aitown-web-console")))
+LAST_SEEN = CACHE_DIR / "last_seen.json"
+CATALOG = HERE / "catalog.json" if (HERE / "catalog.json").is_file() else (HERE / "catalog.example.json")
+NOPROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+CONFIG_CANDIDATES = [
+    Path(os.environ["AITOWN_HOSTS_CONFIG"]) if os.environ.get("AITOWN_HOSTS_CONFIG") else None,
+    HERE.parent / "config" / "hosts.json",
+    HERE / "hosts.json",
+]
+
+REMOTE_PY = 'for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do [ -x "$p" ] && exec "$p" -; done'
+SKILL_CALL_RE = re.compile(r'(?:Path"?:\s*"[^"]*?/skills/|python3?\s+[^\n"]*?/skills/)([a-zA-Z0-9_-]+)/')
+
+
+def detect_local_hardware() -> tuple[str, str, str]:
+    """按 platform.system() 动态识别当前主机硬件规格，返回 (kind, spec_str, default_img)。"""
+    sys_name = platform.system()
+    if sys_name == "Darwin":
+        if fleet_agent is not None:
+            try:
+                spec, img = fleet_agent.detect_mac_spec()
+                return "mac", spec, img
+            except Exception:
+                pass
+        return "mac", f"macOS ({platform.machine()})", "mac-studio.webp"
+
+    if sys_name == "Linux":
+        cpu_model = platform.processor() or platform.machine() or "Linux CPU"
+        mem_gb = 0
+        try:
+            with open("/proc/cpuinfo", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if line.lower().startswith("model name") and ":" in line:
+                        cpu_model = line.split(":", 1)[1].strip()
+                        break
+        except OSError:
+            pass
+        try:
+            with open("/proc/meminfo", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if line.startswith("MemTotal:") and ":" in line:
+                        kb = int(line.split(":", 1)[1].strip().split()[0])
+                        mem_gb = round(kb / (1024 ** 2))
+                        break
+        except (OSError, ValueError):
+            pass
+        spec = f"{cpu_model} · {mem_gb} GB" if mem_gb else cpu_model
+        has_nvidia = False
+        if fleet_agent is not None:
+            try:
+                has_nvidia = fleet_agent.nvidia_sample() is not None
+            except Exception:
+                has_nvidia = False
+        return ("gpu" if has_nvidia else "linux"), spec, ("rtx5090.webp" if has_nvidia else "mac-studio.webp")
+
+    if sys_name == "Windows":
+        cpu_model = platform.processor() or platform.machine() or "Windows PC"
+        return "windows", cpu_model, "rtx5090.webp"
+
+    return "local", f"{sys_name} ({platform.machine()})", "mac-studio.webp"
+
+
+def load_topology_config() -> dict:
+    for p in CONFIG_CANDIDATES:
+        if p and p.is_file():
+            try:
+                cfg = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(cfg, dict) and cfg.get("hosts"):
+                    return cfg
+            except Exception:
+                pass
+
+    hostname = socket.gethostname().split(".")[0] or "LocalHost"
+    hw_kind, spec, default_img = detect_local_hardware()
+
+    mounts = ["C:\\"] if platform.system() == "Windows" else ["/"]
+    if platform.system() == "Darwin":
+        vols_root = Path("/Volumes")
+        if vols_root.is_dir():
+            try:
+                for child in sorted(vols_root.iterdir()):
+                    if child.is_dir() and not child.is_symlink() and not child.name.startswith("."):
+                        mounts.append(str(child))
+            except OSError:
+                pass
+
+    return {
+        "projects_dir": os.environ.get("AITOWN_PROJECTS_DIR", "~/Projects"),
+        "fleet_url": os.environ.get("AITOWN_FLEET_URL", ""),
+        "hub_url": os.environ.get("AITOWN_HUB_URL", ""),
+        "launchd_prefixes": [],
+        "hosts": [
+            {
+                "id": "local",
+                "name": hostname,
+                "code": "LC",
+                "shortRole": f"本机工作站 · {spec}",
+                "role": f"本机工作站（{spec}）· 本地会话、守护服务与存储监控",
+                "spec": spec,
+                "kind": "mac" if hw_kind in ("mac", "linux", "windows", "local") else hw_kind,
+                "os_kind": hw_kind,
+                "local": True,
+                "host": "127.0.0.1",
+                "agent_port": 18801,
+                "image": default_img,
+                "mounts": mounts[:4],
+            }
+        ],
+        "projects": [],
+    }
+
+
+CFG = load_topology_config()
+PROJECTS_DIR = Path(os.path.expanduser(str(CFG.get("projects_dir") or "~/Projects")))
+HOSTS: list[dict] = CFG.get("hosts") or []
+HUB_BASE = str(CFG.get("hub_url") or "").rstrip("/")
+
+lock = threading.Lock()
+cache: dict = {"world": None, "t": 0}
+live: dict = {"data": None}
+skill_cache: dict = {"data": None}
+
+
+def sh(cmd: list[str], timeout: int = 20, stdin: str | None = None, env: dict | None = None) -> tuple[int, str]:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=stdin, env=env)
+        return r.returncode, r.stdout
+    except Exception:
+        return 1, ""
+
+
+def ssh(target: str, cmd: str, timeout: int = 20, stdin: str | None = None) -> tuple[int, str]:
+    return sh(["ssh", "-o", "ConnectTimeout=4", "-o", "BatchMode=yes", target, cmd], timeout, stdin)
+
+
+def port_open(host: str, port: int, timeout: float = 1.2) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def resolve_host(h: dict) -> str:
+    raw = str(h.get("host") or "127.0.0.1")
+    try:
+        return socket.gethostbyname(raw)
+    except OSError:
+        return str(h.get("fallback") or raw)
+
+
+def host_reachable(h: dict) -> bool:
+    if h.get("local"):
+        return True
+    ip = resolve_host(h)
+    return port_open(ip, 22, 1.0) or port_open(ip, int(h.get("agent_port") or 18801), 1.0)
+
+
+def build_nodes_meta() -> list[dict]:
+    nodes = []
+    for idx, h in enumerate(HOSTS):
+        kind = h.get("kind") or "mac"
+        img = h.get("image") or ("rtx5090.webp" if kind == "gpu" else "mac-studio.webp")
+        if not img.startswith("/"):
+            img = f"/v3/assets/{img}"
+        fans = []
+        for f in h.get("fans") or []:
+            src = f.get("src") or ""
+            if src and not src.startswith("/"):
+                src = f"/v3/assets/{src}"
+            fans.append({**f, "src": src})
+        nodes.append({
+            "id": h["id"],
+            "name": h.get("name") or h["id"],
+            "code": h.get("code") or f"N{idx + 1}",
+            "shortRole": h.get("shortRole") or h.get("role") or "计算节点",
+            "role": h.get("role") or h.get("shortRole") or "计算节点",
+            "spec": h.get("spec") or "",
+            "kind": kind,
+            "local": bool(h.get("local")),
+            "img": img,
+            "nas": int(h["nas_slots"]) if h.get("nas_slots") else (4 if kind.startswith("nas") else 0),
+            "fans": fans,
+        })
+    return nodes
+
+
+def collect_inventory_for(h: dict) -> list[dict] | None:
+    if h.get("kind") != "mac" or (h.get("local") and platform.system() != "Darwin"):
+        return []
+    prefixes = ",".join(CFG.get("launchd_prefixes") or [])
+    if h.get("local"):
+        env = dict(os.environ)
+        if prefixes:
+            env["AITOWN_LAUNCHD_PREFIXES"] = prefixes
+        rc, out = sh([sys.executable, str(HERE / "inventory.py")], 20, env=env)
+    else:
+        if not host_reachable(h):
+            return [] if h.get("standby_when_offline") else None
+        script = (HERE / "inventory.py").read_text(encoding="utf-8")
+        cmd = (f"AITOWN_LAUNCHD_PREFIXES='{prefixes}' " if prefixes else "") + REMOTE_PY
+        rc, out = ssh(str(h.get("ssh") or h.get("host")), cmd, 25, script)
+    try:
+        return json.loads(out) if rc == 0 and out else []
+    except ValueError:
+        return None
+
+
+def collect_windows_tasks(h: dict) -> dict | None:
+    ip = resolve_host(h)
+    if not port_open(ip, 22, 0.9):
+        return None
+    rc, out = ssh(str(h.get("ssh") or ip), (HERE / "win_inventory.ps1").read_text(encoding="utf-8").strip(), 30)
+    try:
+        return json.loads(out[out.find("{"):]) if rc == 0 and "{" in out else None
+    except ValueError:
+        return None
+
+
+def collect_nas_tasks(h: dict) -> dict | None:
+    target = str(h.get("ssh") or h.get("host") or "")
+    if not target or not host_reachable(h):
+        return None
+    if h.get("kind") == "nas-synology":
+        rc, out = ssh(
+            target,
+            'cd /usr/syno/etc/synoschedule.d/root && for f in *.task; do echo "@@ $f"; cat "$f"; echo; done; echo @@CRON; cat /etc/crontab',
+            20,
+        )
+        return C.parse_synology(out) if rc == 0 else None
+    cmd = (
+        'for t in /etc/systemd/system/*.timer; do [ -e "$t" ] || continue; n=$(basename $t .timer); echo "@@T $n"; '
+        'systemctl show $n.timer -p LastTriggerUSec -p TimersMonotonic -p ActiveState -p UnitFileState; '
+        'systemctl show $n.service -p Result -p ExecStart; done; echo @@C; '
+        'ps -eo pid,lstart,cgroup:120,args --no-headers | grep -E "docker-[0-9a-f]{12}" | grep -v grep'
+    )
+    rc, out = ssh(target, cmd, 20)
+    return C.parse_fnos(out) if out else None
+
+
+def collect_nas_live(h: dict) -> dict | None:
+    target = str(h.get("ssh") or h.get("host") or "")
+    if not target or not host_reachable(h):
+        return None
+    rc, out = ssh(target, "PY=$(command -v python3 || echo /bin/python3); $PY -", 15, (HERE / "nas_live.py").read_text(encoding="utf-8"))
+    try:
+        return json.loads(out) if rc == 0 and out else None
+    except ValueError:
+        return None
+
+
+def collect_win_live(h: dict) -> dict | None:
+    ip = resolve_host(h)
+    if not port_open(ip, 22, 0.8):
+        return None
+    rc, out = ssh(str(h.get("ssh") or ip), (HERE / "win_live.ps1").read_text(encoding="utf-8").strip(), 12)
+    try:
+        d = json.loads(out[out.find("{"):])
+    except Exception:
+        return None
+    g = [x.strip() for x in (d.get("gpu") or "").split(",")]
+    if len(g) >= 6:
+        d["gpu"] = {
+            "name": g[0],
+            "util": float(g[1]),
+            "mem_used": float(g[2]) * (1024 ** 2),
+            "mem_total": float(g[3]) * (1024 ** 2),
+            "power": float(g[4]),
+            "temp": float(g[5]),
+        }
+    d["mem_used"] = d.get("mem_total", 0) - d.pop("mem_free", 0)
+    for v in d.get("vols") or []:
+        v["used"] = v["total"] - v["avail"]
+    d["time"] = int(time.time())
+    return d
+
+
+def local_host_fleet_entry(h: dict, sess_summary: dict | None = None) -> dict:
+    if fleet_agent is None:
+        return {"id": h["id"], "name": h.get("name", h["id"]), "online": True, "busy": False, "stats": []}
+    snap = fleet_agent.collect_local_snapshot(h["id"], h.get("probe_ports") or [], use_macmon=False)
+    mem_used_gb = round((snap.get("mem_used") or 0) / (1024 ** 3), 1)
+    mem_tot_gb = max(1, round((snap.get("mem_total") or 1) / (1024 ** 3)))
+    mem_pct = round(mem_used_gb / mem_tot_gb * 100, 1)
+    cpu_val = snap.get("cpu") if snap.get("cpu") is not None else 0
+    nv_gpu = snap.get("gpu") if isinstance(snap.get("gpu"), dict) else None
+    gpu_val = nv_gpu.get("util") if nv_gpu else snap.get("gpu_util")
+    is_mac = platform.system() == "Darwin"
+    mem_note = "统一内存" if is_mac else "系统内存"
+    busy_sess = int(((sess_summary or {}).get("counts") or {}).get("busy") or 0)
+    sess_24h = int(((sess_summary or {}).get("counts") or {}).get("sessions24h") or 0)
+    return {
+        "id": h["id"],
+        "name": h.get("name") or h["id"],
+        "role": h.get("shortRole") or h.get("role") or "",
+        "spec": h.get("spec") or "",
+        "online": True,
+        "busy": cpu_val >= 60 or busy_sess > 0,
+        "assignment": f"{busy_sess} 个活跃会话" if busy_sess else "本机在线运行中",
+        "stats": [
+            {"label": "CPU", "value": cpu_val, "unit": "%", "note": "实时负载", "meter": cpu_val},
+            {"label": "内存", "value": mem_used_gb, "unit": f"/ {mem_tot_gb} GB", "note": mem_note, "meter": mem_pct},
+            {"label": "GPU", "value": gpu_val if gpu_val is not None else 0, "unit": "%", "note": nv_gpu.get("name", "图形核心") if nv_gpu else "图形核心", "meter": gpu_val or 0},
+            {"label": "磁盘可用", "value": snap.get("disk_free_gb", "—"), "unit": "GB", "note": "系统卷", "meter": None},
+            {"label": "活跃会话", "value": busy_sess, "unit": "", "note": f"24h 共 {sess_24h} 个会话", "meter": None},
+        ],
+        "ov": {
+            "cpu": cpu_val,
+            "mem": [mem_used_gb, mem_tot_gb],
+            "gpu": gpu_val,
+            "vram": [round(nv_gpu["mem_used"] / 1024, 1), round(nv_gpu["mem_total"] / 1024, 1)] if nv_gpu and nv_gpu.get("mem_total") else [mem_used_gb, mem_tot_gb],
+            "vram_unified": is_mac and not nv_gpu,
+        },
+    }
+
+
+def collect_fleet(sess_summary: dict | None = None) -> dict:
+    out: dict = {}
+    fleet_url = str(CFG.get("fleet_url") or "").strip()
+    if fleet_url:
+        try:
+            with NOPROXY.open(fleet_url, timeout=2.0) as r:
+                raw_ms = json.loads(r.read()).get("machines") or []
+                out = {m["id"]: m for m in raw_ms if m.get("id")}
+        except Exception:
+            out = {}
+
+    for h in HOSTS:
+        hid = h["id"]
+        if h.get("local") and (hid not in out or not out[hid].get("online")):
+            out[hid] = local_host_fleet_entry(h, sess_summary)
+        elif not h.get("local") and h.get("standby_when_offline") and hid in out and not host_reachable(h):
+            out[hid]["online"] = False
+    return out
+
+
+def scan_local_antigravity_sessions() -> dict:
+    """零外部依赖扫描本机 Antigravity / Claude Code / Codex CLI 会话目录，支持点击实时预览消息流。"""
+    home = Path.home()
+    agy_roots = [
+        home / ".gemini/antigravity/brain",
+        home / ".gemini/antigravity-cli/brain",
+    ]
+    now = time.time()
+    day_ago = now - 86400
+    local_id = next((h["id"] for h in HOSTS if h.get("local")), "local")
+    local_name = next((h.get("name") or h["id"] for h in HOSTS if h.get("local")), "LocalHost")
+    candidates: list[tuple[float, str, str, Path]] = []
+
+    for root in agy_roots:
+        if not root.is_dir():
+            continue
+        for tf in root.glob("*/.system_generated/logs/transcript.jsonl"):
+            try:
+                candidates.append((tf.stat().st_mtime, "Antigravity", tf.parts[-4], tf))
+            except OSError:
+                continue
+
+    cc_root = home / ".claude/projects"
+    if cc_root.is_dir():
+        for fp_s in glob.glob(str(cc_root / "**/*.jsonl"), recursive=True):
+            try:
+                p_obj = Path(fp_s)
+                candidates.append((p_obj.stat().st_mtime, "Claude Code", p_obj.stem, p_obj))
+            except OSError:
+                continue
+
+    cx_root = home / ".codex/sessions"
+    if cx_root.is_dir():
+        for fp_s in glob.glob(str(cx_root / "**/*.jsonl"), recursive=True):
+            try:
+                p_obj = Path(fp_s)
+                candidates.append((p_obj.stat().st_mtime, "Codex CLI", p_obj.stem, p_obj))
+            except OSError:
+                continue
+
+    candidates.sort(key=lambda x: -x[0])
+    sessions_24h = sum(1 for mt, *_ in candidates if mt >= day_ago)
+    busy_count = 0
+    items = []
+    seen_sids: set[str] = set()
+
+    for mt, agent_label, sid, tf in candidates:
+        if sid in seen_sids:
+            continue
+        seen_sids.add(sid)
+        if len(items) >= 24:
+            break
+        is_busy = (now - mt) <= 75
+        if is_busy:
+            busy_count += 1
+        title = f"{agent_label} · {sid[:8]}"
+        project = ""
+        try:
+            with tf.open("r", encoding="utf-8", errors="ignore") as fh:
+                for idx, line in enumerate(fh):
+                    if idx > 120:
+                        break
+                    if not line.startswith("{"):
+                        continue
+                    try:
+                        d = json.loads(line)
+                    except Exception:
+                        continue
+                    if not isinstance(d, dict):
+                        continue
+                    if not project:
+                        cwd_v = d.get("cwd") or (d.get("payload") if isinstance(d.get("payload"), dict) else {}).get("cwd")
+                        if isinstance(cwd_v, str) and cwd_v.strip():
+                            project = os.path.basename(cwd_v.rstrip("/"))
+                    raw_c = ""
+                    if d.get("type") in ("USER_INPUT", "user"):
+                        msg_obj = d.get("message") if isinstance(d.get("message"), dict) else {}
+                        msg_cnt = msg_obj.get("content")
+                        if isinstance(msg_cnt, list):
+                            msg_cnt = " ".join(x.get("text", "") for x in msg_cnt if isinstance(x, dict))
+                        raw_c = str(d.get("content") or d.get("user_response") or msg_cnt or "").strip()
+                    if raw_c:
+                        m_tag = re.search(r"@\[([^\]\r\n]+)\]", raw_c)
+                        if m_tag:
+                            project = os.path.basename(m_tag.group(1).rstrip("/"))
+                            raw_c = WORKSPACE_STRIP_RE.sub("", raw_c).strip()
+                        raw_c = re.sub(r"<[^>]+>", " ", raw_c)
+                        raw_c = re.sub(r"\s+", " ", raw_c).strip()
+                        if raw_c:
+                            title = raw_c[:42] + ("…" if len(raw_c) > 42 else "")
+                            break
+        except OSError:
+            pass
+
+        items.append({
+            "sid": sid,
+            "agent": agent_label,
+            "title": title,
+            "status": "busy" if is_busy else "idle",
+            "machine": local_id,
+            "machineName": local_name,
+            "project": project,
+            "lastActivity": int(mt * 1000),
+            "_path": str(tf),
+        })
+
+    SESSION_PATH_INDEX.clear()
+    for it in items:
+        SESSION_PATH_INDEX[it["sid"]] = (it.pop("_path"), it["title"], it["agent"], it.get("project") or "")
+
+    return {
+        "counts": {"busy": busy_count, "sessions24h": sessions_24h, "total": len(seen_sids)},
+        "updatedAt": int(now * 1000),
+        "sessions": items,
+    }
+
+
+SESSION_PATH_INDEX: dict[str, tuple[str, str, str, str]] = {}
+SECRET_REDACT_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|xox[baprs]-[0-9A-Za-z-]{15,})\b")
+
+
+def read_session_preview(sid: str, limit: int = 16) -> dict:
+    if not sid or not re.match(r"^[A-Za-z0-9._-]+$", sid):
+        return {"ok": False, "sid": sid, "messages": []}
+    if sid not in SESSION_PATH_INDEX:
+        scan_local_antigravity_sessions()
+    entry = SESSION_PATH_INDEX.get(sid)
+    if not entry:
+        for b_dir in (".gemini/antigravity/brain", ".gemini/antigravity-cli/brain"):
+            cand = Path.home() / b_dir / sid / ".system_generated/logs/transcript.jsonl"
+            if cand.is_file():
+                entry = (str(cand), f"会话 {sid[:8]}", "Antigravity", "")
+                break
+    if not entry:
+        return {"ok": False, "sid": sid, "messages": []}
+
+    fp_str, title, agent, proj = entry
+    msgs: list[dict] = []
+    try:
+        with open(fp_str, "r", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                if not line.startswith("{"):
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(rec, dict):
+                    continue
+                rtype = rec.get("type")
+                ts_raw = rec.get("created_at") or rec.get("timestamp") or ""
+                role = ""
+                txt = ""
+                if rtype in ("USER_INPUT", "user"):
+                    role = "user"
+                    m_obj = rec.get("message") if isinstance(rec.get("message"), dict) else {}
+                    mc = m_obj.get("content")
+                    if isinstance(mc, list):
+                        mc = "\n".join(x.get("text", "") for x in mc if isinstance(x, dict) and x.get("text"))
+                    txt = str(rec.get("content") or rec.get("user_response") or mc or "")
+                    txt = WORKSPACE_STRIP_RE.sub("", txt)
+                    txt = re.sub(r"</?USER_REQUEST>", "", txt).strip()
+                elif rtype in ("PLANNER_RESPONSE", "assistant"):
+                    role = "assistant"
+                    m_obj = rec.get("message") if isinstance(rec.get("message"), dict) else {}
+                    mc = m_obj.get("content")
+                    if isinstance(mc, list):
+                        mc = "\n".join(x.get("text", "") for x in mc if isinstance(x, dict) and x.get("type") == "text")
+                    txt = str(rec.get("content") or mc or "").strip()
+                if role and txt and not txt.startswith("<CONTEXT_SUMMARY>"):
+                    clean_txt = SECRET_REDACT_RE.sub("[REDACTED]", txt)
+                    if len(clean_txt) > 900:
+                        clean_txt = clean_txt[:900] + "…"
+                    msgs.append({"role": role, "text": clean_txt, "time": str(ts_raw)[:19].replace("T", " ")})
+    except OSError:
+        pass
+
+    return {
+        "ok": True,
+        "sid": sid,
+        "title": title,
+        "agent": agent,
+        "project": proj,
+        "totalTurns": len(msgs),
+        "messages": msgs[-max(4, min(40, limit)):],
+    }
+
+
+usage_cache: dict = {"t": 0.0, "data": None}
+
+
+def collect_local_usage(days: int = 14) -> dict:
+    now = time.time()
+    if usage_cache["data"] is not None and (now - usage_cache["t"]) < 45:
+        return usage_cache["data"]
+    script = HERE.parent / "gateway" / "usage" / "usage_collect.py"
+    if script.is_file():
+        rc, out = sh([sys.executable, str(script), "--days", str(days), "--host-key", "local"], 25)
+        if rc == 0 and out.strip():
+            try:
+                parsed = json.loads(out)
+                if isinstance(parsed, dict):
+                    usage_cache["data"] = parsed
+                    usage_cache["t"] = now
+                    return parsed
+            except ValueError:
+                pass
+    empty = {"generated": int(now * 1000), "days": [], "checks": {"reconciled": True, "unpriced": []}}
+    usage_cache["data"] = empty
+    usage_cache["t"] = now
+    return empty
+
+
+WORKSPACE_STRIP_RE = re.compile(r"@\[[^\]\r\n]+\]\s*")
+
+
+def agy_sessions() -> dict:
+    return scan_local_antigravity_sessions()
+
+
+def parse_df(text: str) -> list[dict]:
+    vols = []
+    for line in text.strip().splitlines()[1:]:
+        p = line.split()
+        if len(p) >= 6 and p[4].endswith("%"):
+            mount = " ".join(p[5:]) if len(p) > 6 and p[5].startswith("/") else p[-1]
+            try:
+                vols.append({"mount": mount, "size": p[1], "used": p[2], "avail": p[3], "pct": int(p[4][:-1])})
+            except ValueError:
+                pass
+    return vols
+
+
+def collect_disks() -> dict:
+    out: dict = {}
+    for h in HOSTS:
+        hid = h["id"]
+        mounts = [m for m in (h.get("mounts") or ["/"]) if m]
+        if h.get("local"):
+            valid_mounts = [m for m in mounts if Path(m).exists()] or ["/"]
+            rc, txt = sh(["df", "-h", *valid_mounts], 8)
+            out[hid] = parse_df(txt) if rc == 0 else None
+        else:
+            if not host_reachable(h):
+                out[hid] = None
+                continue
+            target = str(h.get("ssh") or h.get("host"))
+            quoted = " ".join(f"'{m}'" for m in mounts)
+            rc, txt = ssh(target, f"df -h {quoted} 2>/dev/null || df -h /", 10)
+            out[hid] = parse_df(txt) if rc == 0 else None
+    return out
+
+
+def collect_gpu_ports() -> dict:
+    out: dict = {}
+    for h in HOSTS:
+        if h.get("kind") != "gpu":
+            continue
+        ip = resolve_host(h)
+        probes = h.get("probe_ports") or []
+        out[h["id"]] = {
+            "ip": ip,
+            "ports": [{"name": p.get("name", f":{p['port']}"), "port": int(p["port"]), "up": port_open(ip, int(p["port"]), 0.8)} for p in probes if p.get("port")],
+        }
+    return out
+
+
+def readme_line(d: Path) -> str:
+    for name in ("README.md", "readme.md", "README.txt"):
+        f = d / name
+        if f.is_file():
+            try:
+                for line in f.read_text(encoding="utf-8", errors="ignore").splitlines()[:35]:
+                    s = line.strip().lstrip("#>*- ").strip()
+                    if len(s) >= 6 and not s.startswith(("```", "<", "!", "[")):
+                        return s[:120]
+            except OSError:
+                pass
+    return ""
+
+
+def scan_workspace_projects() -> tuple[list[dict], list]:
+    out = []
+    if not PROJECTS_DIR.is_dir():
+        return out, []
+    now = time.time()
+    try:
+        entries = sorted(PROJECTS_DIR.iterdir(), key=lambda p: p.name.lower())
+    except OSError:
+        return out, []
+    for d in entries:
+        if not d.is_dir() or d.name.startswith((".", "_")):
+            continue
+        try:
+            mt = d.stat().st_mtime
+        except OSError:
+            continue
+        out.append({
+            "name": d.name,
+            "path": str(d).replace(str(Path.home()), "~"),
+            "days": max(0, int((now - mt) // 86400)),
+            "mtime": time.strftime("%Y-%m-%d", time.localtime(mt)),
+            "readme": readme_line(d),
+        })
+    return out, []
+
+
+def skill_scan() -> dict:
+    cut = time.time() - 7 * 86400
+    res: dict[str, dict] = {}
+    for d in glob.glob(os.path.expanduser("~/.gemini/antigravity/brain/*")):
+        try:
+            if os.path.getmtime(d) < cut:
+                continue
+        except OSError:
+            continue
+        tf = os.path.join(d, ".system_generated/logs/transcript.jsonl")
+        if not os.path.isfile(tf):
+            continue
+        try:
+            mt = int(os.path.getmtime(tf))
+            txt = open(tf, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            continue
+        for name in set(SKILL_CALL_RE.findall(txt)):
+            r = res.setdefault(name, {"files": set(), "last": 0})
+            r["files"].add(tf)
+            r["last"] = max(r["last"], mt)
+    data: dict = {k: {"sessions": len(v["files"]), "last": v["last"] or None} for k, v in res.items()}
+    data["_meta"] = {"time": int(time.time()), "basis": "近 7 天本机 Antigravity 会话真实调用技能统计"}
+    return data
+
+
+def build_crew(world: dict, issues: dict, catalog: dict) -> tuple[list[dict], dict]:
+    now = time.time()
+    raw = world.get("raw") or {}
+    units: list[dict] = []
+    machines: dict = {}
+
+    for h in HOSTS:
+        hid = h["id"]
+        kind = h.get("kind") or "mac"
+        if kind == "mac":
+            units += C.from_launchd(hid, (world.get("inventory") or {}).get(hid), issues, now)
+        elif kind == "gpu":
+            units += C.from_windows(hid, raw.get(hid), catalog, now)
+        elif kind == "nas-synology":
+            for u in C.from_synology(raw.get(hid), now):
+                u["machine"] = hid
+                u["id"] = f"{hid}:{u['key']}"
+                units.append(u)
+        elif kind.startswith("nas"):
+            for u in C.from_fnos(raw.get(hid), now):
+                u["machine"] = hid
+                u["id"] = f"{hid}:{u['key']}"
+                units.append(u)
+
+    stale = set(world.get("stale") or [])
+    standby = set(world.get("standby") or [])
+    for u in units:
+        cat = catalog.get(u["key"]) or catalog.get(u["id"]) or {}
+        u["name"] = cat.get("name") or u["key"]
+        u["job"] = cat.get("job") or cat.get("name") or u["key"]
+        u["desc"] = cat.get("desc") or ""
+        u["family"] = cat.get("family") or "general"
+        u["web"] = bool(cat.get("web"))
+        if cat.get("retired"):
+            u["state"], u["state_text"] = "off", "已退役"
+        if u["machine"] in stale:
+            u["state"], u["state_text"] = "off", "节点暂未连通，沿用上次快照"
+        if u.get("issue_key") and u["issue_key"] in issues and u["state"] != "off":
+            u["state"] = "sick"
+            u["state_text"] = issues[u["issue_key"]].get("detail") or u["state_text"]
+
+    fl = world.get("fleet") or {}
+    for h in HOSTS:
+        hid = h["id"]
+        mine = [u for u in units if u["machine"] == hid]
+        is_sb = hid in standby
+        is_on = (not is_sb) and (hid not in stale) and bool(
+            h.get("local") or mine or raw.get(hid) or (world.get("inventory") or {}).get(hid) or (fl.get(hid) or {}).get("online")
+        )
+        machines[hid] = {
+            "count": len(mine),
+            "on": sum(1 for u in mine if u["state"] == "on"),
+            "sick": sum(1 for u in mine if u["state"] == "sick"),
+            "stale": hid in stale,
+            "standby": is_sb,
+            "online": is_on,
+        }
+    return units, machines
+
+
+def collect_live_once() -> None:
+    sess = agy_sessions()
+    fl = collect_fleet(sess)
+    hw: dict = {}
+    with ThreadPoolExecutor(max(2, len(HOSTS))) as ex:
+        futs = {}
+        for h in HOSTS:
+            kind = h.get("kind") or "mac"
+            if kind.startswith("nas"):
+                futs[h["id"]] = ex.submit(collect_nas_live, h)
+            elif kind == "gpu" and not h.get("local"):
+                futs[h["id"]] = ex.submit(collect_win_live, h)
+        for hid, fut in futs.items():
+            hw[hid] = fut.result()
+    live["data"] = {"hw": hw, "fleet": fl, "sessions": sess, "time": int(time.time())}
+
+
+def collect_world_once() -> None:
+    t0 = time.time()
+    standby = [h["id"] for h in HOSTS if not h.get("local") and h.get("standby_when_offline") and not host_reachable(h)]
+    sess = (live.get("data") or {}).get("sessions") or agy_sessions()
+
+    with ThreadPoolExecutor(max(4, len(HOSTS) + 2)) as ex:
+        f_inv = {h["id"]: ex.submit(collect_inventory_for, h) for h in HOSTS if (h.get("kind") or "mac") == "mac"}
+        f_raw = {}
+        for h in HOSTS:
+            kind = h.get("kind") or "mac"
+            if kind == "gpu":
+                f_raw[h["id"]] = ex.submit(collect_windows_tasks, h)
+            elif kind.startswith("nas"):
+                f_raw[h["id"]] = ex.submit(collect_nas_tasks, h)
+        f_fleet = ex.submit(collect_fleet, sess)
+        f_gpu = ex.submit(collect_gpu_ports)
+        f_disk = ex.submit(collect_disks)
+        f_proj = ex.submit(scan_workspace_projects)
+
+        inv = {hid: f.result() for hid, f in f_inv.items()}
+        raw = {hid: f.result() for hid, f in f_raw.items()}
+        proj, loose = f_proj.result()
+
+    world = {
+        "nodes": build_nodes_meta(),
+        "inventory": inv,
+        "fleet": f_fleet.result(),
+        "gpu": f_gpu.result(),
+        "disks": f_disk.result(),
+        "projects": proj,
+        "hot_loose": loose,
+        "metabot": [],
+        "sessions": sess,
+        "raw": raw,
+        "bot_names": {},
+        "extra": {},
+        "standby": standby,
+        "collected": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "collect_seconds": round(time.time() - t0, 2),
+    }
+
+    with lock:
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            LAST_SEEN.write_text(json.dumps({"collected": world["collected"]}, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+        cache["world"] = world
+        cache["t"] = time.time()
+
+
+def live_loop() -> None:
+    while True:
+        time.sleep(5)
+        try:
+            collect_live_once()
+        except Exception as e:
+            print("live loop error:", e, flush=True)
+
+
+def world_loop() -> None:
+    while True:
+        time.sleep(60)
+        try:
+            collect_world_once()
+        except Exception as e:
+            print("world loop error:", e, flush=True)
+
+
+def skill_loop() -> None:
+    while True:
+        try:
+            skill_cache["data"] = skill_scan()
+        except Exception:
+            pass
+        time.sleep(900)
+
+
+HUB_GET = re.compile(r"^/api/hub/(state|usage|public/status|reports/[\w.-]+)$")
+HUB_POST = re.compile(r"^/api/hub/(pause|resume|drain|toggle|runs/[\w.-]+/stop|jobs/\d+/(approve|reject))$")
+
+
+def hub_call(method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
+    if not HUB_BASE:
+        if method == "GET":
+            empty = {"paused": False, "hub_state": "standalone", "running": [], "jobs": [], "machines": [], "usage": {"accounts": [], "tokens": {"days": []}}}
+            return 200, json.dumps(empty, ensure_ascii=False).encode("utf-8")
+        return 503, json.dumps({"error": "未配置外部调度中枢 hub_url"}, ensure_ascii=False).encode("utf-8")
+    url = HUB_BASE + "/api/" + path.split("/api/hub/", 1)[1]
+    req = urllib.request.Request(url, data=body if method == "POST" else None, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with NOPROXY.open(req, timeout=10) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except Exception as e:
+        return 502, json.dumps({"error": f"调度中枢不可达：{e}"}, ensure_ascii=False).encode("utf-8")
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k) -> None:
+        super().__init__(*a, directory=str(STATIC), **k)
+
+    def log_message(self, *a) -> None:
+        pass
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def send_raw(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8") -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, d: dict) -> None:
+        self.send_raw(200, json.dumps(d, ensure_ascii=False).encode("utf-8"))
+
+    def resolve_index_bytes(self) -> bytes:
+        return (STATIC / "v4/index.html").read_bytes()
+
+    def do_HEAD(self) -> None:
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            b = self.resolve_index_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            return
+        super().do_HEAD()
+
+    def do_POST(self) -> None:
+        path = self.path.split("?")[0]
+        if not HUB_POST.match(path):
+            return self.send_raw(403, json.dumps({"error": "不支持该写入请求"}, ensure_ascii=False).encode("utf-8"))
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if n else b"{}"
+        self.send_raw(*hub_call("POST", path, body))
+
+    def do_GET(self) -> None:
+        path = self.path.split("?")[0]
+        if HUB_GET.match(path):
+            return self.send_raw(*hub_call("GET", path))
+        if path == "/version":
+            files = [f for f in (STATIC / "v4").glob("*") if f.is_file()]
+            v = max((int(f.stat().st_mtime * 1000) for f in files), default=1)
+            return self.send_json({"v": v})
+        if path in ("/", "/index.html"):
+            return self.send_raw(200, self.resolve_index_bytes(), "text/html; charset=utf-8")
+
+        if path in ("/api/tickets", "/api/capabilities", "/api/projects", "/api/schedule"):
+            with lock:
+                w = cache["world"]
+            if w is None:
+                return self.send_json({"loading": True})
+            try:
+                cat = json.loads(CATALOG.read_text(encoding="utf-8"))
+            except Exception:
+                cat = {}
+            units, _ = build_crew(w, {}, cat)
+            now = time.time()
+            host_map = {h["id"]: str(h.get("host") or "127.0.0.1") for h in HOSTS}
+            if path == "/api/tickets":
+                d = Z.tickets([], [], {}, now)
+            elif path == "/api/capabilities":
+                d = Z.capabilities(units, skill_cache["data"], now, CFG.get("capabilities"))
+            elif path == "/api/projects":
+                d = Z.projects(units, {}, cat, now, CFG.get("projects"), w.get("projects"), host_map)
+            else:
+                d = Z.schedule(units, None, now)
+            d["generated"] = int(now)
+            return self.send_json(d)
+
+        if path == "/api/live":
+            return self.send_json(live["data"] or {"loading": True})
+
+        if path == "/api/fleet":
+            fl_map = ((live.get("data") or {}).get("fleet") or {})
+            if not fl_map and cache.get("world"):
+                fl_map = cache["world"].get("fleet") or {}
+            return self.send_json({"machines": list(fl_map.values()), "t": time.time()})
+
+        if path == "/api/usage":
+            return self.send_json(collect_local_usage(14))
+
+        if path == "/api/session-preview":
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            sid = (qs.get("sid") or qs.get("id") or [""])[0].strip()
+            return self.send_json(read_session_preview(sid, 16))
+
+        if path in ("/api/world", "/api/town"):
+            with lock:
+                w = cache["world"]
+            if w is None:
+                return self.send_json({"loading": True})
+            try:
+                cat = json.loads(CATALOG.read_text(encoding="utf-8"))
+            except Exception:
+                cat = {}
+            units, machines = build_crew(w, {}, cat)
+            pub = {k: v for k, v in w.items() if k not in ("raw", "extra")}
+            pub["sessions"] = (live.get("data") or {}).get("sessions") or w.get("sessions")
+            hl = {"issues": {}, "latest": None, "mtime": None}
+            return self.send_json({**pub, "health": hl, "catalog": cat, "crew": units, "machines": machines})
+
+        super().do_GET()
+
+
+if __name__ == "__main__":
+    # 启动前同步完成首轮本机探测，确保首屏与各 /api/* 接口毫秒直出非 loading 状态
+    try:
+        skill_cache["data"] = skill_scan()
+        collect_live_once()
+        collect_world_once()
+    except Exception as init_err:
+        print("initial collect warning:", init_err, flush=True)
+    threading.Thread(target=skill_loop, daemon=True).start()
+    threading.Thread(target=world_loop, daemon=True).start()
+    threading.Thread(target=live_loop, daemon=True).start()
+    ThreadingHTTPServer.request_queue_size = 256
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

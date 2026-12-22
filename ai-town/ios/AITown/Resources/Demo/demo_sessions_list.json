@@ -1,0 +1,55 @@
+{
+  "machines": [
+    {
+      "id": "local",
+      "name": "Dev Workstation",
+      "online": true,
+      "lastSeen": 1796542761000,
+      "total": 2,
+      "busy": 1,
+      "idle": 1
+    },
+    {
+      "id": "linux-box",
+      "name": "Linux Build Node",
+      "online": true,
+      "lastSeen": 1796542750000,
+      "total": 1,
+      "busy": 0,
+      "idle": 1
+    }
+  ],
+  "sessions": [
+    {
+      "sid": "00000000-0000-4000-8000-000000000001",
+      "machine": "local",
+      "title": "REST API 分页与缓存重构",
+      "cwd": "~/Projects/api-gateway",
+      "source": "antigravity",
+      "status": "busy",
+      "lastActivity": 1796542731000,
+      "model": "gemini-4-carbon-medium"
+    },
+    {
+      "sid": "00000000-0000-4000-8000-000000000002",
+      "machine": "local",
+      "title": "深色主题组件库样式适配",
+      "cwd": "~/Projects/web-dashboard",
+      "source": "antigravity",
+      "status": "idle",
+      "lastActivity": 1796535561000,
+      "model": "gemini-4-carbon-high"
+    },
+    {
+      "sid": "00000000-0000-4000-8000-000000000003",
+      "machine": "linux-box",
+      "title": "生成自动化回归测试报告",
+      "cwd": "~/Projects/memory-index",
+      "source": "codex",
+      "status": "idle",
+      "lastActivity": 1796531961000,
+      "model": "gpt-5.4"
+    }
+  ],
+  "now": 1796542761000
+}

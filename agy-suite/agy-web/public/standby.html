@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Antigravity" />
+  <title>Antigravity Web · 待机与三栏主题预览</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <link id="agy-theme-css" rel="stylesheet" href="/__agy_theme.css" />
+  <style>
+    :root {
+      --shell: #f5f5f7;
+      --sidebar: #f5f5f7;
+      --sidebar-secondary: #ebebef;
+      --background: #ffffff;
+      --foreground: #1d1d1f;
+      --card: #ffffff;
+      --card-border: rgba(0, 0, 0, 0.08);
+      --border: rgba(0, 0, 0, 0.08);
+      --muted: #f5f5f7;
+      --muted-foreground: #6e6e73;
+      --secondary: #ededf0;
+      --secondary-foreground: #3a3a3c;
+      --primary: #0071e3;
+      --primary-foreground: #ffffff;
+      --cta: #0071e3;
+      --link: #0066cc;
+      --success: #248a3d;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--shell, var(--bg-page, #f5f5f7));
+      color: var(--foreground, var(--text, #1d1d1f));
+      font-family: "Source Han Sans SC", "思源黑体", -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-shell {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      padding-right: 112px;
+      border-bottom: 1px solid var(--border);
+      background: var(--sidebar);
+      flex-wrap: wrap;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--primary);
+      animation: agyPulse 1.6s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    .pulse.is-ready {
+      background: var(--success, #248a3d);
+      animation: none;
+    }
+    @keyframes agyPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.36; transform: scale(0.86); }
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .poll-badge {
+      font-size: 12.5px;
+      color: var(--muted-foreground);
+    }
+    .theme-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px;
+      border-radius: 980px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+    }
+    .theme-tab {
+      height: 28px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 980px;
+      background: transparent;
+      color: var(--muted-foreground);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .theme-tab.is-active {
+      background: var(--card);
+      color: var(--foreground);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+    .grid-3col {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr) 290px;
+      min-height: 0;
+    }
+    .col-left {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .col-main {
+      background: var(--background);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 28px 20px;
+      min-width: 0;
+    }
+    .col-right {
+      background: var(--sidebar);
+      border-left: 1px solid var(--border);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted-foreground);
+      letter-spacing: 0.02em;
+      padding: 0 6px;
+    }
+    .mock-item {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: transparent;
+      border: 1px solid transparent;
+    }
+    .mock-item.is-selected {
+      background: var(--card);
+      border-color: var(--card-border);
+    }
+    .mock-item-title {
+      font-size: 13.5px;
+      font-weight: 500;
+      margin-bottom: 3px;
+    }
+    .mock-item-sub {
+      font-size: 12px;
+      color: var(--muted-foreground);
+    }
+    .standby-hero {
+      max-width: 660px;
+      margin: auto;
+      width: 100%;
+    }
+    .eyebrow {
+      margin: 0 0 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--primary);
+    }
+    .hero-h1 {
+      margin: 0 0 12px;
+      font-size: 27px;
+      font-weight: 600;
+      line-height: 1.28;
+      letter-spacing: -0.015em;
+    }
+    .hero-desc {
+      margin: 0 0 22px;
+      font-size: 14.5px;
+      line-height: 1.65;
+      color: var(--muted-foreground);
+    }
+    .guide-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .guide-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 8px 0;
+    }
+    .guide-step + .guide-step {
+      border-top: 1px solid var(--border);
+    }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--secondary);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .step-body {
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+    .step-body strong {
+      font-weight: 600;
+    }
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-cta {
+      height: 38px;
+      padding: 0 18px;
+      border: none;
+      border-radius: 980px;
+      background: var(--primary);
+      color: var(--primary-foreground, #ffffff);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .btn-ghost {
+      height: 38px;
+      padding: 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 980px;
+      background: var(--card);
+      color: var(--foreground);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .composer-preview {
+      max-width: 660px;
+      width: 100%;
+      margin: 20px auto 0;
+      padding: 12px 16px;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13.5px;
+      color: var(--muted-foreground);
+    }
+    .composer-pill {
+      padding: 4px 11px;
+      border-radius: 980px;
+      background: var(--secondary);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .aux-card {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+    }
+    .aux-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .aux-meta {
+      font-size: 12px;
+      color: var(--muted-foreground);
+      line-height: 1.5;
+    }
+    @media (max-width: 1080px) {
+      .grid-3col { grid-template-columns: 230px minmax(0, 1fr); }
+      .col-right { display: none; }
+    }
+    @media (max-width: 720px) {
+      .status-bar { padding: 10px 14px; padding-right: 92px; }
+      .grid-3col { grid-template-columns: minmax(0, 1fr); }
+      .col-left { display: none; }
+      .col-main { padding: 20px 16px 18px; }
+      .hero-h1 { font-size: 22px; }
+    }
+  </style>
+</head>
+<body data-agy-standalone-page="1">
+  <div class="page-shell">
+    <header class="status-bar">
+      <div class="brand-row">
+        <span class="pulse" id="statusDot"></span>
+        <span class="brand-title">Antigravity Web</span>
+        <span class="poll-badge" id="pollStatusText">正在自动检测桌面客户端（每 2.5 秒）</span>
+      </div>
+      <div class="theme-tabs" role="tablist" aria-label="三套主题实时预览">
+        <button class="theme-tab" type="button" data-pick-theme="default-light">原装浅色</button>
+        <button class="theme-tab" type="button" data-pick-theme="obsidian-dark">曜石深色</button>
+        <button class="theme-tab" type="button" data-pick-theme="warm-studio">暖砂创作</button>
+      </div>
+    </header>
+
+    <div class="grid-3col">
+      <aside class="col-left" aria-label="三栏左侧会话列预览">
+        <div class="panel-label">会话与工作区预览</div>
+        <div class="mock-item is-selected">
+          <div class="mock-item-title">正在等待桌面端连接</div>
+          <div class="mock-item-sub">三栏实时同步工作台 · 就绪后自动载入</div>
+        </div>
+        <div class="mock-item">
+          <div class="mock-item-title">多机算力与构建管线</div>
+          <div class="mock-item-sub">子智能体并行调度 · 实时状态流</div>
+        </div>
+        <div class="mock-item">
+          <div class="mock-item-title">接口联调与测试归档</div>
+          <div class="mock-item-sub">代码变更对比与自动化回归追踪</div>
+        </div>
+      </aside>
+
+      <main class="col-main">
+        <div class="standby-hero">
+          <p class="eyebrow" id="heroEyebrow">桌面守护连接待机中</p>
+          <h1 class="hero-h1" id="heroTitle">正在等待本机 Google Antigravity 桌面客户端启动</h1>
+          <p class="hero-desc" id="heroDesc">
+            网页网关已正常运行。一旦检测到本机 Antigravity 桌面端启动并写入守护信息，当前页面将自动无缝进入真实三栏工作台，无需手动输入端口或重启网关。
+          </p>
+
+          <div class="guide-card">
+            <div class="guide-step">
+              <span class="step-num">1</span>
+              <div class="step-body"><strong>启动桌面端</strong>：在宿主机打开 Google Antigravity 桌面应用程序（支持 macOS、Windows PC、Linux 与 WSL2 跨系统发现）。</div>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">2</span>
+              <div class="step-body"><strong>实时预览三套主题</strong>：点击顶部切换栏、右上/右下角「主题」胶囊或按快捷键 <strong>Alt+Shift+T</strong>，可即时体验原装极简浅色、曜石深色算力版与暖砂创作者版。</div>
+            </div>
+            <div class="guide-step">
+              <span class="step-num">3</span>
+              <div class="step-body"><strong>安装独立全屏应用</strong>：在 iPhone Safari 点击分享「添加到主屏幕」，或在 Android / 桌面浏览器点击「安装应用」，即可获得无地址栏原生全屏体验。</div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn-cta" id="checkNowBtn" type="button">立即检测连接</button>
+            <a class="btn-cta" id="enterLiveBtn" href="/" hidden>进入真实工作台</a>
+            <button class="btn-ghost" id="cycleThemeBtn" type="button">切换下一套主题 (Alt+Shift+T)</button>
+          </div>
+        </div>
+
+        <div class="composer-preview" aria-hidden="true">
+          <span>连接就绪后，在此输入指令将与本机桌面端实时双向同步…</span>
+          <span class="composer-pill" id="activeThemeBadge">原装极简浅色</span>
+        </div>
+      </main>
+
+      <aside class="col-right" aria-label="三栏右侧辅助栏预览">
+        <div class="panel-label">右侧子智能体与状态栏预览</div>
+        <div class="aux-card">
+          <div class="aux-title">网关在线</div>
+          <div class="aux-meta" id="hostInfoMeta">零第三方依赖纯标准库运行中，静态字体断路器保护已就绪。</div>
+        </div>
+        <div class="aux-card">
+          <div class="aux-title">多端自适应与安全隔离</div>
+          <div class="aux-meta">局域网免密直连；外网隧道/反代自动启用防爆破强口令鉴权与 90 天安全会话。</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script defer src="/__agy_theme.js"></script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search || '');
+      var isDemo = params.get('demo') === '1';
+      var dot = document.getElementById('statusDot');
+      var pollText = document.getElementById('pollStatusText');
+      var heroEyebrow = document.getElementById('heroEyebrow');
+      var heroTitle = document.getElementById('heroTitle');
+      var heroDesc = document.getElementById('heroDesc');
+      var checkBtn = document.getElementById('checkNowBtn');
+      var enterBtn = document.getElementById('enterLiveBtn');
+      var cycleBtn = document.getElementById('cycleThemeBtn');
+      var badge = document.getElementById('activeThemeBadge');
+      var hostMeta = document.getElementById('hostInfoMeta');
+      var tabs = document.querySelectorAll('[data-pick-theme]');
+
+      var LABELS = {
+        'default-light': '原装极简浅色',
+        'obsidian-dark': '曜石深色算力版',
+        'warm-studio': '暖砂创作者版'
+      };
+
+      function syncTabHighlight(themeId) {
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-pick-theme') === themeId);
+        }
+        if (badge && LABELS[themeId]) {
+          badge.textContent = LABELS[themeId];
+        }
+      }
+
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].addEventListener('click', function () {
+          var id = this.getAttribute('data-pick-theme');
+          if (window.__AGY_THEME__) {
+            window.__AGY_THEME__.set(id, true);
+          }
+          syncTabHighlight(id);
+        });
+      }
+
+      if (cycleBtn) {
+        cycleBtn.addEventListener('click', function () {
+          if (window.__AGY_THEME__) {
+            var next = window.__AGY_THEME__.cycle();
+            syncTabHighlight(next);
+          }
+        });
+      }
+
+      window.addEventListener('agy-theme-change', function (e) {
+        if (e && e.detail && e.detail.theme) syncTabHighlight(e.detail.theme);
+      });
+
+      setTimeout(function () {
+        syncTabHighlight(window.__AGY_THEME__ ? window.__AGY_THEME__.get() : (document.documentElement.getAttribute('data-agy-preset') || 'default-light'));
+      }, 30);
+
+      if (isDemo) {
+        heroEyebrow.textContent = '三栏主题实时演示模式 (?demo=1)';
+        heroTitle.textContent = 'Antigravity 三栏网页工作台 · 多主题实时预览';
+      }
+
+      function buildLiveUrl() {
+        var nextParams = new URLSearchParams(location.search || '');
+        nextParams.delete('demo');
+        var q = nextParams.toString();
+        return '/' + (q ? ('?' + q) : '');
+      }
+
+      function checkHealth(manual) {
+        fetch('/health', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d || !d.ok) return;
+            if (d.hostLabel && hostMeta) {
+              hostMeta.textContent = '当前节点：' + d.hostLabel + ' · 零第三方依赖网关在线';
+            }
+            if (d.desktopOnline) {
+              dot.classList.add('is-ready');
+              pollText.textContent = '已检测到本机 Antigravity 桌面客户端在线 (端口 ' + d.port + ')';
+              if (!isDemo) {
+                location.replace(buildLiveUrl());
+                return;
+              }
+              enterBtn.href = buildLiveUrl();
+              enterBtn.hidden = false;
+              checkBtn.hidden = true;
+              heroDesc.textContent = '本机 Antigravity 桌面客户端当前已在线！你正处于 ?demo=1 主题预览模式，点击下方「进入真实工作台」即可立即接管会话。';
+            } else if (manual) {
+              pollText.textContent = '暂未检测到桌面端进程，请打开 Antigravity 后稍候（每 2.5 秒自动重试）';
+            }
+          })
+          .catch(function () {
+            if (manual) pollText.textContent = '网关连接探测超时，正在自动重试…';
+          });
+      }
+
+      checkBtn.addEventListener('click', function () { checkHealth(true); });
+      checkHealth(false);
+      setInterval(function () { checkHealth(false); }, 2500);
+    })();
+  </script>
+</body>
+</html>

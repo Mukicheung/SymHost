@@ -1,0 +1,400 @@
+[
+  {
+    "pattern": "^Just now$",
+    "replace": "刚刚"
+  },
+  {
+    "pattern": "^(\\d+)s\\s+ago$",
+    "replace": "$1 秒前"
+  },
+  {
+    "pattern": "^(\\d+)m\\s+ago$",
+    "replace": "$1 分钟前"
+  },
+  {
+    "pattern": "^(\\d+)h\\s+ago$",
+    "replace": "$1 小时前"
+  },
+  {
+    "pattern": "^(\\d+)d\\s+ago$",
+    "replace": "$1 天前"
+  },
+  {
+    "pattern": "^(\\d+)w\\s+ago$",
+    "replace": "$1 周前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+seconds?\\s+ago$",
+    "replace": "$1 秒前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+mins?\\s+ago$",
+    "replace": "$1 分钟前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+minutes?\\s+ago$",
+    "replace": "$1 分钟前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+hrs?\\s+ago$",
+    "replace": "$1 小时前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+hours?\\s+ago$",
+    "replace": "$1 小时前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+days?\\s+ago$",
+    "replace": "$1 天前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+weeks?\\s+ago$",
+    "replace": "$1 周前"
+  },
+  {
+    "pattern": "^(\\d+)\\s+months?\\s+ago$",
+    "replace": "$1 个月前"
+  },
+  {
+    "pattern": "^in\\s+(\\d+)\\s+seconds?$",
+    "replace": "$1 秒后"
+  },
+  {
+    "pattern": "^in\\s+(\\d+)\\s+minutes?$",
+    "replace": "$1 分钟后"
+  },
+  {
+    "pattern": "^in\\s+(\\d+)\\s+hours?$",
+    "replace": "$1 小时后"
+  },
+  {
+    "pattern": "^in\\s+(\\d+)\\s+days?$",
+    "replace": "$1 天后"
+  },
+  {
+    "pattern": "^(\\d+)s$",
+    "flags": "",
+    "replace": "$1秒",
+    "scope": "status-time"
+  },
+  {
+    "pattern": "^(\\d+)m$",
+    "flags": "",
+    "replace": "$1分",
+    "scope": "status-time"
+  },
+  {
+    "pattern": "^(\\d+)h$",
+    "flags": "",
+    "replace": "$1时",
+    "scope": "status-time"
+  },
+  {
+    "pattern": "^(\\d+)d$",
+    "flags": "",
+    "replace": "$1天",
+    "scope": "status-time"
+  },
+  {
+    "pattern": "^(\\d+)w$",
+    "flags": "",
+    "replace": "$1周",
+    "scope": "status-time"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+)m\\s+(\\d+)s$",
+    "replace": "已处理 $1 分 $2 秒"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+)h\\s+(\\d+)m$",
+    "replace": "已处理 $1 小时 $2 分"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+(?:\\.\\d+)?)s$",
+    "replace": "已处理 $1 秒"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+)\\s+seconds?$",
+    "replace": "已处理 $1 秒"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+)\\s+minutes?$",
+    "replace": "已处理 $1 分钟"
+  },
+  {
+    "pattern": "^Thought for\\s+(\\d+)m\\s+(\\d+)s$",
+    "replace": "思考了 $1 分 $2 秒"
+  },
+  {
+    "pattern": "^Thought for\\s+(\\d+(?:\\.\\d+)?)s$",
+    "replace": "思考了 $1 秒"
+  },
+  {
+    "pattern": "^Thought for\\s+(\\d+)\\s+seconds?$",
+    "replace": "思考了 $1 秒"
+  },
+  {
+    "pattern": "^Thought for\\s+(\\d+)\\s+minutes?$",
+    "replace": "思考了 $1 分钟"
+  },
+  {
+    "pattern": "^Thinking for\\s+(\\d+)s$",
+    "replace": "正在思考（$1 秒）"
+  },
+  {
+    "pattern": "^Turn\\s+(\\d+)\\s+of\\s+(\\d+)$",
+    "replace": "第 $1 / $2 轮"
+  },
+  {
+    "pattern": "^(\\d+)\\s+turns?$",
+    "replace": "$1 轮对话"
+  },
+  {
+    "pattern": "^No more older messages, showing\\s+(\\d+)\\s+of\\s+(\\d+)$",
+    "replace": "没有更早的消息了（已显示 $1 / $2 条）"
+  },
+  {
+    "pattern": "^Select model,\\s+current:\\s+(.+)$",
+    "replace": "选择模型（当前：$1）"
+  },
+  {
+    "pattern": "^Agent permissions preset selector,\\s+current:\\s+(.+)$",
+    "replace": "智能体权限预设（当前：$1）"
+  },
+  {
+    "pattern": "^Conversation:\\s+(.+)$",
+    "replace": "对话：$1"
+  },
+  {
+    "pattern": "^(\\d+)\\s+of\\s+(\\d+)\\s+steps?\\s+done$",
+    "replace": "已完成 $1 / $2 步"
+  },
+  {
+    "pattern": "^(\\d+)\\s+of\\s+(\\d+)\\s+steps?$",
+    "replace": "第 $1 / $2 步"
+  },
+  {
+    "pattern": "^(\\d+)\\s+subagents\\/tasks\\s+running$",
+    "replace": "$1 个子智能体/任务运行中"
+  },
+  {
+    "pattern": "^(\\d+)\\s+subagents?\\s+running$",
+    "replace": "$1 个子智能体运行中"
+  },
+  {
+    "pattern": "^(\\d+)\\s+tasks?\\s+running$",
+    "replace": "$1 个任务运行中"
+  },
+  {
+    "pattern": "^(\\d+)\\s+tools?\\s+enabled$",
+    "replace": "已启用 $1 个工具"
+  },
+  {
+    "pattern": "^(\\d+)\\s+tools?\\s+excluded$",
+    "replace": "已排除 $1 个工具"
+  },
+  {
+    "pattern": "^(\\d+)\\s+lines?\\s+added,\\s+(\\d+)\\s+lines?\\s+removed$",
+    "replace": "新增 $1 行，删除 $2 行"
+  },
+  {
+    "pattern": "^(\\d+)\\s+comments?$",
+    "replace": "$1 条评论"
+  },
+  {
+    "pattern": "^(\\d+)\\s+cookies?$",
+    "replace": "$1 个 Cookie"
+  },
+  {
+    "pattern": "^(\\d+)\\s+files?\\s+changed$",
+    "replace": "已修改 $1 个文件"
+  },
+  {
+    "pattern": "^(\\d+)\\s+files?$",
+    "replace": "$1 个文件"
+  },
+  {
+    "pattern": "^(\\d+)\\s+steps?$",
+    "replace": "$1 个步骤"
+  },
+  {
+    "pattern": "^(\\d+)\\s+steps?\\s+completed$",
+    "replace": "已完成 $1 个步骤"
+  },
+  {
+    "pattern": "^(\\d+)\\s+results?$",
+    "replace": "$1 条结果"
+  },
+  {
+    "pattern": "^(\\d+)\\s+matches?$",
+    "replace": "$1 处匹配"
+  },
+  {
+    "pattern": "^(\\d+)\\s+items?$",
+    "replace": "$1 项"
+  },
+  {
+    "pattern": "^(\\d+)\\s+lines?$",
+    "replace": "$1 行"
+  },
+  {
+    "pattern": "^(\\d+)\\s+conversations?$",
+    "replace": "$1 个对话"
+  },
+  {
+    "pattern": "^(\\d+)\\s+projects?$",
+    "replace": "$1 个项目"
+  },
+  {
+    "pattern": "^(\\d+)\\s+subagents?$",
+    "replace": "$1 个子智能体"
+  },
+  {
+    "pattern": "^(\\d+)\\s+tasks?$",
+    "replace": "$1 个任务"
+  },
+  {
+    "pattern": "^(\\d+)\\s+running$",
+    "replace": "$1 个运行中"
+  },
+  {
+    "pattern": "^(\\d+)\\s+pending$",
+    "replace": "$1 个待处理"
+  },
+  {
+    "pattern": "^(\\d+)\\s+completed$",
+    "replace": "$1 个已完成"
+  },
+  {
+    "pattern": "^(\\d+)\\s+failed$",
+    "replace": "$1 个失败"
+  },
+  {
+    "pattern": "^(\\d+)\\s+unread$",
+    "replace": "$1 条未读"
+  },
+  {
+    "pattern": "^(\\d+)\\s+queued$",
+    "replace": "$1 条排队中"
+  },
+  {
+    "pattern": "^(\\d+)\\s+selected$",
+    "replace": "已选 $1 项"
+  },
+  {
+    "pattern": "^(\\d+)\\s+plugins?$",
+    "replace": "$1 个插件"
+  },
+  {
+    "pattern": "^(\\d+)\\s+skills?$",
+    "replace": "$1 个技能"
+  },
+  {
+    "pattern": "^(\\d+)\\s+rules?$",
+    "replace": "$1 条规则"
+  },
+  {
+    "pattern": "^(\\d+)\\s+servers?$",
+    "replace": "$1 个服务"
+  },
+  {
+    "pattern": "^(\\d+)\\s+tools?$",
+    "replace": "$1 个工具"
+  },
+  {
+    "pattern": "^(\\d+)\\s+errors?$",
+    "replace": "$1 个错误"
+  },
+  {
+    "pattern": "^(\\d+)\\s+warnings?$",
+    "replace": "$1 条警告"
+  },
+  {
+    "pattern": "^Showing\\s+(\\d+)\\s*-\\s*(\\d+)\\s+of\\s+(\\d+)$",
+    "replace": "显示第 $1-$2 项，共 $3 项"
+  },
+  {
+    "pattern": "^Version\\s+([0-9][0-9a-zA-Z.-]*)$",
+    "replace": "版本 $1"
+  },
+  {
+    "pattern": "^Step\\s+(\\d+)\\s+of\\s+(\\d+)$",
+    "replace": "步骤 $1 / $2"
+  },
+  {
+    "pattern": "^Step\\s+(\\d+)$",
+    "replace": "步骤 $1"
+  },
+  {
+    "pattern": "^Exited with code\\s+(-?\\d+)$",
+    "replace": "进程已退出（状态码 $1）"
+  },
+  {
+    "pattern": "^Ran for\\s+(\\d+(?:\\.\\d+)?)s$",
+    "replace": "已运行 $1 秒"
+  },
+  {
+    "pattern": "^Updated\\s+(.+)$",
+    "replace": "更新于 $1"
+  },
+  {
+    "pattern": "^Created\\s+(.+)$",
+    "replace": "创建于 $1"
+  },
+  {
+    "pattern": "^Resets in\\s+(.+)$",
+    "replace": "$1 后重置"
+  },
+  {
+    "pattern": "^Search\\s+(.+)\\.\\.\\.$",
+    "replace": "搜索 $1..."
+  },
+  {
+    "pattern": "^Filter\\s+(.+)\\.\\.\\.$",
+    "replace": "筛选 $1..."
+  },
+  {
+    "pattern": "^View all\\s+(\\d+)\\s+(.+)$",
+    "replace": "查看全部 $1 项 $2"
+  },
+  {
+    "pattern": "^Show\\s+(\\d+)\\s+more$",
+    "replace": "展开其余 $1 项"
+  },
+  {
+    "pattern": "^Hide\\s+(\\d+)\\s+more$",
+    "replace": "收起其余 $1 项"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+)m$",
+    "replace": "已处理 $1 分钟"
+  },
+  {
+    "pattern": "^Worked for\\s+(\\d+)h$",
+    "replace": "已处理 $1 小时"
+  },
+  {
+    "pattern": "^(\\d+)\\/(\\d+)\\s+steps\\.\\s+Show plan$",
+    "replace": "$1/$2 步 · 查看计划"
+  },
+  {
+    "pattern": "^(\\d+)\\/(\\d+)\\s+steps?$",
+    "replace": "$1/$2 步"
+  },
+  {
+    "pattern": "^Plan,\\s+(\\d+)\\s+of\\s+(\\d+)\\s+steps?\\s+done$",
+    "replace": "执行计划（已完成 $1 / $2 步）"
+  },
+  {
+    "pattern": "^Load older messages,\\s+showing\\s+(\\d+)\\s+of\\s+(\\d+)$",
+    "replace": "加载更早的消息（已显示 $1 / $2 条）"
+  },
+  {
+    "pattern": "^Select project,\\s+current:\\s+(.+)$",
+    "replace": "选择项目（当前：$1）"
+  },
+  {
+    "pattern": "^Where the agent runs,\\s+current:\\s+(.+)$",
+    "replace": "运行位置（当前：$1）"
+  }
+]

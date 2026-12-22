@@ -1,0 +1,44 @@
+# Runtime data, private archives, credentials, and logs
+data/
+logs/
+.env
+.env.*
+!.env.example
+ops/runtime.env*
+ops/cloudflared.yml
+
+# Python virtualenvs & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node.js & Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next*/
+frontend/out/
+frontend/test-results/
+frontend/playwright-report/
+*.tsbuildinfo
+.cache/
+
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# macOS / Editor
+.DS_Store
+.idea/
+.vscode/
+*.bak*
+*.tmp

@@ -1,0 +1,15 @@
+{
+  "name": "agy-web",
+  "version": "1.1.0",
+  "description": "Google Antigravity 桌面三栏工作台远程 Web 网关（零第三方依赖 + 移动端全屏 PWA + 三套主题预设）",
+  "private": true,
+  "license": "MIT",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "ops": "node ops.mjs"
+  }
+}

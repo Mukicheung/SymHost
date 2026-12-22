@@ -1,0 +1,14 @@
+{
+  "name": "ai-town-gate",
+  "version": "3.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Companion macOS gateway server for AI Town iOS App (Antigravity live workspace, fleet telemetry & media review)",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node gate.mjs",
+    "check": "node --check gate.mjs"
+  }
+}

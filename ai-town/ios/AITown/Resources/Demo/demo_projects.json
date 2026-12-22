@@ -1,0 +1,25 @@
+{
+  "projects": [
+    {
+      "id": "api-gateway",
+      "name": "api-gateway",
+      "goal": "统一路由鉴权、游标分页缓存与限流中间件服务",
+      "status": "active",
+      "status_basis": "今日活跃",
+      "last_change": 1796542161,
+      "health": "ok",
+      "issues": []
+    },
+    {
+      "id": "memory-index",
+      "name": "memory-index",
+      "goal": "本地增量向量索引构建与毫秒级代码语义检索服务",
+      "status": "active",
+      "status_basis": "本周活跃",
+      "last_change": 1796492761,
+      "health": "ok",
+      "issues": []
+    }
+  ],
+  "generated": 1796542761
+}
