@@ -1,697 +1,410 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="obsidian">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SymHost — 2026 AI Compute Wrapped, iOS 26 Simulator &amp; Local Token Ledger</title>
-  <meta name="description" content="Zero-backend interactive playground for SymHost: generate your 2026 AI Compute Centurion Card in-browser, test the iOS 26 Liquid Glass Dynamic Island approval flow, and audit local tokens in one line." />
-  <meta name="theme-color" content="#06070a" />
+  <title>SymHost — 个人 AI 随身总控与本地算力账单</title>
+  <meta name="description" content="纯本地统计多客户端 Token 与官方 API 折算费用，免 Xcode 预览 iOS 26 随身审批。" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="stylesheet" href="./playground.css" />
 </head>
 <body>
-  <!-- In-App WebView Escape Banner (auto-shown on Bilibili / WeChat / Weibo / RedNote WebViews, or manually triggered) -->
-  <div id="webview-banner" class="webview-banner hidden" role="region" aria-label="System Browser Prompt">
+  <!-- 应用内置浏览器浅灰细提示条 -->
+  <div id="webview-banner" class="webview-banner hidden" role="region" aria-label="Browser Notice">
     <div class="webview-banner-inner">
-      <div class="webview-banner-text">
-        <span class="badge-dot amber"></span>
-        <span data-i18n="webviewNotice">In-app browser detected (not signed in to GitHub). Copy link &amp; open in Safari/Chrome to Star in one tap.</span>
-      </div>
+      <p class="webview-banner-text" data-i18n="webviewNotice">当前为应用内置浏览器，可能未共享系统 GitHub 登录态。复制链接在 Safari 或 Chrome 中打开即可直接操作。</p>
       <div class="webview-banner-actions">
-        <button type="button" id="webview-copy-open-btn" class="btn-glass btn-xs" data-i18n="webviewAction">Copy URL &amp; Open System Browser</button>
-        <button type="button" id="webview-dismiss-btn" class="btn-icon-close" aria-label="Dismiss">&times;</button>
+        <button type="button" id="webview-copy-open-btn" class="link-arrow" data-i18n="webviewAction">复制链接 ›</button>
+        <button type="button" id="webview-dismiss-btn" class="btn-icon-close" aria-label="关闭">&times;</button>
       </div>
     </div>
   </div>
 
-  <!-- System Browser Guide Modal (for mobile WebView users tapping Star) -->
+  <!-- 内置浏览器系统打开引导浮层 -->
   <div id="browser-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card glass-panel">
-      <div class="modal-eyebrow" data-i18n="modalEyebrow">LINK COPIED TO CLIPBOARD</div>
-      <h3 id="modal-title" data-i18n="modalTitle">Open in Safari or Chrome to Star</h3>
-      <p class="modal-desc" data-i18n="modalDesc">Your in-app WebView does not share your system GitHub session. Tap the top-right menu (...) and choose "Open in System Browser", or paste the copied URL directly.</p>
+    <div class="modal-card">
+      <h3 id="modal-title" class="modal-title" data-i18n="modalTitle">请在 Safari 或 Chrome 中打开</h3>
+      <p class="modal-desc" data-i18n="modalDesc">仓库链接已复制。应用内置浏览器通常未登录 GitHub，请点击右上角菜单选择在系统浏览器中打开，或直接粘贴链接。</p>
       <div class="modal-url-box">
         <code>https://github.com/Mukicheung/SymHost</code>
       </div>
       <div class="modal-actions">
-        <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" class="btn-gold" data-i18n="modalContinue">Continue to GitHub Anyway</a>
-        <button type="button" id="modal-close-btn" class="btn-glass" data-i18n="modalClose">Done</button>
+        <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" class="btn-primary" data-i18n="modalContinue">继续前往 GitHub</a>
+        <button type="button" id="modal-close-btn" class="btn-secondary" data-i18n="modalClose">关闭</button>
       </div>
     </div>
   </div>
 
-  <!-- Top Navigation -->
+  <!-- 半透明毛玻璃白顶栏 -->
   <header class="top-nav">
     <div class="nav-container">
-      <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" class="brand-link">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-            <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" stroke-width="1.6"/>
-            <path d="M7.5 15.5L11 12L7.5 8.5M12.5 15.5H16.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </span>
-        <span class="brand-text">
-          <span class="brand-name">SymHost</span>
-          <span class="brand-tag" data-i18n="brandTag">Local AI OS &amp; Ledger</span>
-        </span>
+      <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" class="brand-link" aria-label="SymHost GitHub">
+        <svg class="brand-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="16" height="16" rx="4.5" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M6.5 13L9.5 10L6.5 7M10.8 13H13.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-name">SymHost</span>
       </a>
 
-      <!-- Desktop One-Line CLI Quick Copy -->
-      <div class="nav-cli-pill" title="Zero-clone one-line local audit">
-        <span class="cli-prompt">$</span>
-        <code id="nav-cli-code">curl -fsSL https://raw.githubusercontent.com/Mukicheung/SymHost/main/run.py | python3 -</code>
-        <button type="button" id="nav-copy-cli" class="btn-pill-copy" data-i18n="copyCli">Copy CLI</button>
-      </div>
-
       <div class="nav-actions">
-        <button type="button" id="mobile-browser-helper-btn" class="btn-glass btn-sm mobile-only" data-i18n="openExternalShort">Safari / Chrome</button>
-        <button type="button" id="lang-toggle-btn" class="btn-glass btn-sm lang-btn" aria-label="Switch Language">
-          <span id="lang-label-en" class="lang-opt active">EN</span>
+        <button type="button" id="lang-toggle-btn" class="lang-switch" aria-label="切换语言">
+          <span id="lang-label-zh" class="lang-opt active">中文</span>
           <span class="lang-sep">/</span>
-          <span id="lang-label-zh" class="lang-opt">简体中文</span>
+          <span id="lang-label-en" class="lang-opt">EN</span>
         </button>
-        <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" id="nav-star-btn" class="btn-star">
-          <svg class="icon-github" viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
+
+        <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" id="nav-star-btn" class="nav-github-link">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
           </svg>
-          <span data-i18n="starOnGithub">Star on GitHub</span>
-          <span id="nav-star-count" class="star-count-badge">Genesis</span>
+          <span>GitHub</span>
+          <span id="nav-star-count" class="star-count hidden"></span>
         </a>
       </div>
     </div>
   </header>
 
   <main class="main-shell">
-    <!-- Hero Header -->
+    <!-- 居中首屏 -->
     <section class="hero-section">
-      <div class="hero-eyebrow">
-        <span class="eyebrow-pill" data-i18n="heroEyebrow">100% IN-BROWSER PLAYGROUND · ZERO BACKEND · ZERO UPLOAD</span>
-      </div>
-      <h1 class="hero-title" data-i18n="heroTitle">Your Personal AI Runtime, Quantified and Pocketed.</h1>
-      <p class="hero-subtitle" data-i18n="heroSubtitle">Mint your 2026 AI Compute Centurion Card in 15 seconds, test-drive the iOS 26 Liquid Glass Dynamic Island approval loop without Xcode, or audit local tokens with a single stdlib command.</p>
+      <h1 class="hero-title rise-1" data-i18n="heroTitle">个人 AI 随身总控与本地算力账单</h1>
+      <p class="hero-subtitle rise-2" data-i18n="heroSubtitle">纯本地统计多客户端 Token 与官方 API 折算费用，免 Xcode 预览 iOS 26 随身审批。</p>
 
-      <!-- Mobile One-Line CLI Bar -->
-      <div class="hero-mobile-cli">
-        <div class="mobile-cli-header">
-          <span data-i18n="mobileCliLabel">Zero-Clone Local Audit (macOS / Linux / WSL)</span>
-          <button type="button" id="hero-copy-cli" class="btn-pill-copy" data-i18n="copyCli">Copy CLI</button>
-        </div>
-        <code class="mobile-cli-code">curl -fsSL https://raw.githubusercontent.com/Mukicheung/SymHost/main/run.py | python3 -</code>
+      <div class="hero-cli-bar rise-3">
+        <code id="hero-cli-code" class="hero-cli-code">curl -fsSL https://raw.githubusercontent.com/Mukicheung/SymHost/main/run.py | python3 -</code>
+        <button type="button" id="hero-copy-cli" class="btn-primary btn-cli-copy" data-i18n="copyCli">复制命令</button>
       </div>
 
-      <!-- Apple Segmented Tab Switcher -->
-      <nav class="segmented-tabs" role="tablist" aria-label="Playground Modules">
-        <button type="button" role="tab" aria-selected="true" aria-controls="panel-wrapped" id="tab-btn-wrapped" class="seg-tab active" data-tab="wrapped">
-          <span class="seg-index">01</span>
-          <span data-i18n="tab1Title">2026 AI Wrapped Card Studio</span>
-        </button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="panel-ios" id="tab-btn-ios" class="seg-tab" data-tab="ios">
-          <span class="seg-index">02</span>
-          <span data-i18n="tab2Title">iOS 26 Liquid Glass Simulator</span>
-        </button>
-        <button type="button" role="tab" aria-selected="false" aria-controls="panel-cli" id="tab-btn-cli" class="seg-tab" data-tab="cli">
-          <span class="seg-index">03</span>
-          <span data-i18n="tab3Title">3-Sec CLI &amp; 90D Token Curve</span>
-        </button>
-      </nav>
+      <!-- 苹果原生浅灰分段切换器（无编号） -->
+      <div class="segmented-wrap rise-4">
+        <nav id="main-segmented" class="segmented-tabs" role="tablist" aria-label="功能模块">
+          <span id="seg-indicator" class="seg-indicator" aria-hidden="true"></span>
+          <button type="button" role="tab" aria-selected="true" aria-controls="panel-ledger" id="tab-btn-ledger" class="seg-tab active" data-tab="ledger" data-i18n="tabLedger">Token 账单</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="panel-ios" id="tab-btn-ios" class="seg-tab" data-tab="ios" data-i18n="tabIos">iOS 26 随身预览</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="panel-curve" id="tab-btn-curve" class="seg-tab" data-tab="curve" data-i18n="tabCurve">90 日曲线</button>
+        </nav>
+      </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 1: 2026 AI WRAPPED CARD STUDIO                                  -->
+    <!-- 分段 1：Token 账单（单列居中极简画布）                               -->
     <!-- =================================================================== -->
-    <section id="panel-wrapped" role="tabpanel" aria-labelledby="tab-btn-wrapped" class="tab-panel active">
-      <div class="studio-grid">
-        <!-- Left Controls Column -->
-        <div class="studio-controls glass-panel">
-          <div class="panel-header-row">
-            <div>
-              <div class="section-kicker" data-i18n="studioKicker">COMPUTE ROI &amp; PERSONA ENGINE</div>
-              <h2 class="section-heading" data-i18n="studioHeading">Configure or Drop Local Logs</h2>
-            </div>
-            <div class="sub-segmented" role="group" aria-label="Input Mode">
-              <button type="button" id="mode-btn-quiz" class="sub-seg-btn active" data-mode="quiz" data-i18n="modeQuiz">15s Quick Quiz</button>
-              <button type="button" id="mode-btn-json" class="sub-seg-btn" data-mode="json" data-i18n="modeJson">Local JSON Parse</button>
-            </div>
-          </div>
-
-          <!-- Submode A: 15s Quick Quiz -->
-          <div id="quiz-pane" class="mode-pane active">
-            <div class="control-group">
-              <div class="control-label-row">
-                <label class="control-label" data-i18n="lblSubs">Active AI Subscriptions (Multi-select)</label>
-                <span id="sub-monthly-badge" class="control-meta">$450 / mo</span>
-              </div>
-              <div id="sub-chips" class="chip-grid cols-2">
-                <button type="button" class="choice-chip active" data-sub="claude_max">
-                  <span class="chip-title">Claude Max</span>
-                  <span class="chip-sub">$200/mo · Opus 5.5</span>
-                </button>
-                <button type="button" class="choice-chip active" data-sub="gemini_ultra">
-                  <span class="chip-title">Gemini Ultra</span>
-                  <span class="chip-sub">$250/mo · Antigravity</span>
-                </button>
-                <button type="button" class="choice-chip" data-sub="chatgpt_pro">
-                  <span class="chip-title">ChatGPT Pro</span>
-                  <span class="chip-sub">$200/mo · Codex CLI</span>
-                </button>
-                <button type="button" class="choice-chip" data-sub="cursor_pro">
-                  <span class="chip-title">Cursor Ultra / Pro</span>
-                  <span class="chip-sub">$40/mo · IDE Tab</span>
-                </button>
+    <section id="panel-ledger" role="tabpanel" aria-labelledby="tab-btn-ledger" class="tab-panel active">
+      <div class="single-col-wrap">
+        <!-- 顶部紧凑操作栏 -->
+        <div class="ledger-toolbar" id="ledger-toolbar">
+          <div class="toolbar-main-row">
+            <div class="toolbar-tools-group">
+              <span class="toolbar-label" data-i18n="lblTools">常用工具</span>
+              <div id="tool-chips" class="pill-row" role="group" aria-label="AI Tools">
+                <button type="button" class="tool-pill active" data-tool="claude_code">Claude Code</button>
+                <button type="button" class="tool-pill active" data-tool="codex_cli">Codex CLI</button>
+                <button type="button" class="tool-pill active" data-tool="antigravity">Antigravity</button>
+                <button type="button" class="tool-pill" data-tool="cursor">Cursor</button>
               </div>
             </div>
 
-            <div class="control-group">
-              <div class="control-label-row">
-                <label for="hours-slider" class="control-label" data-i18n="lblHours">Daily High-Intensity Agent Hours</label>
-                <span id="hours-display" class="control-value-accent">8.0 h / day</span>
-              </div>
-              <input type="range" id="hours-slider" class="apple-slider" min="1" max="16" step="0.5" value="8" />
-              <div class="slider-ticks">
-                <span data-i18n="tickLight">1h Casual</span>
-                <span data-i18n="tickPro">8h Full-Stack</span>
-                <span data-i18n="tickWhale">16h Parallel Swarm</span>
-              </div>
+            <div class="toolbar-hours-group" id="hours-control-wrap">
+              <label for="hours-slider" class="toolbar-label" data-i18n="lblHours">日均时长</label>
+              <input type="range" id="hours-slider" class="apple-slider" min="1" max="14" step="0.5" value="6" />
+              <span id="hours-display" class="hours-readout">6.0 小时</span>
             </div>
 
-            <div class="control-group">
-              <label class="control-label" data-i18n="lblNight">Peak Late-Night Flow Window</label>
-              <div id="night-chips" class="chip-grid cols-2">
-                <button type="button" class="choice-chip active" data-night="02:42 AM">
-                  <span class="chip-title" data-i18n="night1Title">01:00 – 03:30</span>
-                  <span class="chip-sub" data-i18n="night1Sub">Deep Context Flow</span>
-                </button>
-                <button type="button" class="choice-chip" data-night="04:38 AM">
-                  <span class="chip-title" data-i18n="night2Title">03:30 – 05:30</span>
-                  <span class="chip-sub" data-i18n="night2Sub">Compiler Dawn</span>
-                </button>
-                <button type="button" class="choice-chip" data-night="11:54 PM">
-                  <span class="chip-title" data-i18n="night3Title">22:00 – 00:30</span>
-                  <span class="chip-sub" data-i18n="night3Sub">Midnight Sprint</span>
-                </button>
-                <button type="button" class="choice-chip" data-night="04:15 PM">
-                  <span class="chip-title" data-i18n="night4Title">09:30 – 18:30</span>
-                  <span class="chip-sub" data-i18n="night4Sub">Disciplined Daylight</span>
-                </button>
+            <div class="toolbar-style-group">
+              <div class="micro-seg" role="group" aria-label="账单样式">
+                <button type="button" class="micro-seg-btn active" data-card-style="daylight" data-i18n="styleDaylight">浅色账单</button>
+                <button type="button" class="micro-seg-btn" data-card-style="keynote" data-i18n="styleKeynote">纯黑极简</button>
               </div>
-            </div>
-
-            <div class="control-group">
-              <label class="control-label" data-i18n="lblMantra">Signature Prompting Style</label>
-              <div id="mantra-chips" class="chip-grid cols-1">
-                <button type="button" class="choice-chip choice-row active" data-mantra="swarm">
-                  <span class="chip-title" data-i18n="mantraSwarm">"Spawn 5 parallel subagents and verify all tests"</span>
-                  <span class="chip-tag" data-i18n="personaSwarm">Swarm Fleet Commander</span>
-                </button>
-                <button type="button" class="choice-chip choice-row" data-mantra="direct">
-                  <span class="chip-title" data-i18n="mantraDirect">"Zero filler. Fix root cause and show diff"</span>
-                  <span class="chip-tag" data-i18n="personaDirect">Silicon Taskmaster</span>
-                </button>
-                <button type="button" class="choice-chip choice-row" data-mantra="arch">
-                  <span class="chip-title" data-i18n="mantraArch">"Audit architecture &amp; edge cases before writing"</span>
-                  <span class="chip-tag" data-i18n="personaArch">Zero-Defect Architect</span>
-                </button>
-                <button type="button" class="choice-chip choice-row" data-mantra="oneshot">
-                  <span class="chip-title" data-i18n="mantraOneshot">"End-to-end shippable product in one pass"</span>
-                  <span class="chip-tag" data-i18n="personaOneshot">Solo Unicorn Forge</span>
-                </button>
+              <div class="micro-seg" role="group" aria-label="画幅比例">
+                <button type="button" class="micro-seg-btn active" data-card-ratio="16:9">16:9</button>
+                <button type="button" class="micro-seg-btn" data-card-ratio="3:4">3:4</button>
               </div>
             </div>
           </div>
 
-          <!-- Submode B: 100% Local In-Browser JSON Drop -->
-          <div id="json-pane" class="mode-pane hidden">
-            <div id="json-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop conversations.json file">
+          <div class="toolbar-json-row">
+            <div id="json-dropzone" class="json-inline-drop" tabindex="0" role="button" aria-label="导入 conversations.json">
               <input type="file" id="json-file-input" accept=".json,application/json" multiple class="sr-only" />
-              <div class="dropzone-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="none">
-                  <path d="M12 16V4M12 4L8 8M12 4L16 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M4 15V18.5C4 19.6 4.9 20.5 6 20.5H18C19.1 20.5 20 19.6 20 18.5V15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-                </svg>
-              </div>
-              <div class="dropzone-title" data-i18n="dropTitle">Drop exported conversations.json here</div>
-              <div class="dropzone-sub" data-i18n="dropSub">Supports ChatGPT export, Claude export, DeepSeek JSON, or SymHost Ledger JSON</div>
-              <div class="privacy-pill">
-                <span class="badge-dot green"></span>
-                <span data-i18n="privacyGuarantee">100% Local In-Browser Parsing — Zero bytes uploaded</span>
-              </div>
-            </div>
-
-            <div class="json-Sample-bar">
-              <span class="muted-note" data-i18n="noExportYet">Don't have an export file handy?</span>
-              <button type="button" id="load-sample-json-btn" class="btn-glass btn-xs" data-i18n="loadSampleJson">Load Sample Export JSON</button>
-            </div>
-
-            <div id="json-audit-result" class="json-audit-card hidden">
-              <div class="audit-header">
-                <span class="audit-source-tag" id="audit-source-name">VERIFIED LOCAL EXPORT</span>
-                <button type="button" id="reset-to-quiz-btn" class="btn-text-link" data-i18n="backToQuiz">Switch to Quiz</button>
-              </div>
-              <div class="audit-metrics-grid">
-                <div class="audit-metric">
-                  <span class="audit-k" data-i18n="auditSessions">Conversations</span>
-                  <span class="audit-v" id="audit-val-sessions">0</span>
-                </div>
-                <div class="audit-metric">
-                  <span class="audit-k" data-i18n="auditTurns">Total Turns</span>
-                  <span class="audit-v" id="audit-val-turns">0</span>
-                </div>
-                <div class="audit-metric">
-                  <span class="audit-k" data-i18n="auditWords">Words / Chars</span>
-                  <span class="audit-v" id="audit-val-words">0</span>
-                </div>
-                <div class="audit-metric">
-                  <span class="audit-k" data-i18n="auditLate">Latest Night Owl</span>
-                  <span class="audit-v gold-text" id="audit-val-late">03:41 AM</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <hr class="panel-divider" />
-
-          <!-- Identity & Genesis Gold Seal Soft Incentive -->
-          <div class="genesis-box">
-            <div class="genesis-top-row">
-              <div class="input-field-wrap">
-                <label for="gh-username" class="control-label" data-i18n="lblGithubId">Builder Handle / GitHub ID</label>
-                <div class="gh-input-shell">
-                  <span class="gh-at">@</span>
-                  <input type="text" id="gh-username" class="gh-input" placeholder="Mukicheung" maxlength="39" autocomplete="off" spellcheck="false" />
-                </div>
-              </div>
-              <div class="seal-status-pill" id="seal-status-badge" data-i18n="sealLocked">Seal Locked</div>
-            </div>
-
-            <button type="button" id="unlock-seal-btn" class="btn-genesis-unlock">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
-                <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/>
-                <path d="M10 5.8L11.25 8.35L14.05 8.75L12.02 10.72L12.5 13.5L10 12.18L7.5 13.5L7.98 10.72L5.95 8.75L8.75 8.35L10 5.8Z" fill="currentColor"/>
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                <path d="M8 10.5V2.5M8 2.5L5 5.5M8 2.5L11 5.5M2.5 10.5V12.5C2.5 13.05 2.95 13.5 3.5 13.5H12.5C13.05 13.5 13.5 13.05 13.5 12.5V10.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <span id="unlock-seal-label">Star Mukicheung/SymHost to Unlock Genesis Early Adopter Gold Seal</span>
-            </button>
+              <span data-i18n="jsonDropHint">拖入或选择本地 conversations.json（ChatGPT / Claude / DeepSeek 纯浏览器解析，零上传）</span>
+            </div>
+
+            <div class="json-inline-actions">
+              <span id="json-status-wrap" class="json-status hidden">
+                <span id="json-status-text"></span>
+                <button type="button" id="reset-json-btn" class="link-arrow" data-i18n="resetJson">切回估算 ›</button>
+              </span>
+              <button type="button" id="load-sample-json-btn" class="link-arrow" data-i18n="loadSample">载入示例数据 ›</button>
+            </div>
           </div>
         </div>
 
-        <!-- Right Card Canvas Preview & Export Column -->
-        <div class="studio-preview-col">
-          <div class="preview-toolbar glass-panel">
-            <div class="toolbar-group">
-              <span class="toolbar-caption" data-i18n="cardFinish">Finish</span>
-              <div class="sub-segmented">
-                <button type="button" class="sub-seg-btn active" data-card-style="centurion" data-i18n="styleCenturion">Centurion Black-Gold</button>
-                <button type="button" class="sub-seg-btn" data-card-style="receipt" data-i18n="styleReceipt">Cyber Thermal Receipt</button>
-              </div>
-            </div>
-            <div class="toolbar-group">
-              <span class="toolbar-caption" data-i18n="cardAspect">Ratio</span>
-              <div class="sub-segmented">
-                <button type="button" class="sub-seg-btn active" data-card-ratio="16:9">16:9 X</button>
-                <button type="button" class="sub-seg-btn" data-card-ratio="3:4" data-i18n="ratioPortrait">3:4 Note</button>
-              </div>
-            </div>
+        <!-- 中央 2x Retina 账单画布 -->
+        <div id="canvas-stage" class="canvas-stage stage-daylight">
+          <div id="canvas-aspect-box" class="canvas-aspect-box ratio-16-9">
+            <canvas id="ledger-canvas" width="1600" height="900"></canvas>
           </div>
+        </div>
 
-          <div class="canvas-stage glass-panel">
-            <div id="canvas-aspect-box" class="canvas-aspect-box ratio-16-9">
-              <canvas id="wrapped-canvas" width="1600" height="900"></canvas>
-            </div>
-          </div>
-
-          <div class="export-bar glass-panel">
-            <button type="button" id="download-png-btn" class="btn-gold btn-export-main">
-              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
-                <path d="M10 3.5V13M10 13L6.5 9.5M10 13L13.5 9.5M4 16.5H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span data-i18n="downloadRetina">Download 2x Retina PNG</span>
-            </button>
-            <button type="button" id="copy-x-post-btn" class="btn-glass" data-i18n="copyXPost">Copy X Caption</button>
-            <button type="button" id="copy-xhs-post-btn" class="btn-glass" data-i18n="copyRedNote">Copy RedNote Caption</button>
-          </div>
+        <!-- 底部简洁操作 -->
+        <div class="ledger-actions">
+          <button type="button" id="download-png-btn" class="btn-primary">
+            <span data-i18n="downloadPng">下载 PNG 账单图</span>
+          </button>
+          <button type="button" id="copy-summary-btn" class="btn-secondary" data-i18n="copySummary">复制文本摘要</button>
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 2: iOS 26 LIQUID GLASS & DYNAMIC ISLAND SIMULATOR               -->
+    <!-- 分段 2：iOS 26 随身预览（浅色干净展台 + 居中钛银 iPhone）            -->
     <!-- =================================================================== -->
     <section id="panel-ios" role="tabpanel" aria-labelledby="tab-btn-ios" class="tab-panel hidden">
-      <div class="ios-sim-layout">
-        <!-- Left Architecture & Scenario Controller -->
-        <div class="ios-guide-col glass-panel">
-          <div class="section-kicker" data-i18n="iosKicker">NO-XCODE INTERACTIVE COCKPIT</div>
-          <h2 class="section-heading" data-i18n="iosHeading">Pocket Control via iOS 26 Liquid Glass</h2>
-          <p class="section-desc" data-i18n="iosDesc">Experience how SymHost's native SwiftUI client bridges your desktop agents to Dynamic Island. Tap the breathing island on the phone to inspect and approve live code patches from anywhere.</p>
+      <div class="single-col-wrap">
+        <div class="ios-stage-surface">
+          <p class="ios-stage-caption" data-i18n="iosCaption">点击顶部灵动岛展开待审补丁，或通过底部标签页查看实时会话与主机状态。</p>
 
-          <!-- Interactive 3-Step Live Flow Tracker -->
-          <div class="flow-steps">
-            <div id="flow-step-1" class="flow-step active">
-              <div class="flow-num">01</div>
-              <div class="flow-body">
-                <div class="flow-title" data-i18n="flow1Title">Dynamic Island Breathing Alert</div>
-                <div class="flow-sub" data-i18n="flow1Sub">Desktop agent pauses on a scoped write and pushes an instant encrypted event.</div>
-              </div>
-            </div>
-            <div id="flow-step-2" class="flow-step">
-              <div class="flow-num">02</div>
-              <div class="flow-body">
-                <div class="flow-title" data-i18n="flow2Title">Tap Island to Expand Glass Approval</div>
-                <div class="flow-sub" data-i18n="flow2Sub">Inspect exact file target, line delta (+28 / -4), and risk boundary in one thumb reach.</div>
-              </div>
-            </div>
-            <div id="flow-step-3" class="flow-step">
-              <div class="flow-num">03</div>
-              <div class="flow-body">
-                <div class="flow-title" data-i18n="flow3Title">Approve &amp; Land Clean Diff</div>
-                <div class="flow-sub" data-i18n="flow3Sub">Patch lands on Mac Studio in &lt;150ms, unit tests turn green, and Fleet telemetry updates.</div>
+          <!-- 居中钛银色 iPhone 硬件预览框 -->
+          <div class="iphone-titanium">
+            <div class="iphone-inner-bezel">
+              <div class="iphone-screen">
+                <!-- iOS 状态栏 -->
+                <div class="ios-statusbar">
+                  <span class="ios-time">09:41</span>
+                  <div class="ios-status-icons" aria-hidden="true">
+                    <svg viewBox="0 0 18 12" width="15" height="10" fill="currentColor">
+                      <rect x="0" y="7" width="2.5" height="5" rx="0.8"/>
+                      <rect x="4.2" y="5" width="2.5" height="7" rx="0.8"/>
+                      <rect x="8.4" y="2.5" width="2.5" height="9.5" rx="0.8"/>
+                      <rect x="12.6" y="0" width="2.5" height="12" rx="0.8"/>
+                    </svg>
+                    <svg viewBox="0 0 25 12" width="21" height="10" fill="none">
+                      <rect x="0.75" y="1" width="20.5" height="10" rx="2.6" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.2"/>
+                      <rect x="2.3" y="2.5" width="16.4" height="7" rx="1.4" fill="currentColor"/>
+                      <path d="M22.8 4.2V7.8" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <!-- 原生 iOS 26 灵动岛 -->
+                <div class="island-anchor">
+                  <div id="dynamic-island" class="dynamic-island state-waiting" role="button" tabindex="0" aria-expanded="false" aria-label="灵动岛审批">
+                    <div class="island-compact">
+                      <div class="island-left">
+                        <span class="island-dot"></span>
+                        <span id="island-compact-text" class="island-title" data-i18n="islandWaiting">待审批代码变更</span>
+                      </div>
+                      <span class="island-pill-tag" id="island-compact-tag">Diff</span>
+                    </div>
+
+                    <div class="island-expanded-content">
+                      <div class="island-exp-top">
+                        <span id="island-exp-agent" class="island-exp-agent">Claude Code · Mac Studio</span>
+                        <span id="island-exp-scope" class="island-scope-pill">文件写入</span>
+                      </div>
+                      <div id="island-exp-summary" class="island-exp-title">向 src/auth/session.ts 写入 +28 / -4 补丁</div>
+                      <div id="island-exp-snippet" class="island-code-preview"></div>
+                      <div class="island-exp-actions">
+                        <button type="button" id="island-later-btn" class="btn-island-later" data-i18n="btnLater">稍后</button>
+                        <button type="button" id="island-allow-btn" class="btn-island-allow" data-i18n="btnAllow">允许</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- iPhone 主视图区 -->
+                <div class="ios-viewport">
+                  <!-- 标签 1：会话 -->
+                  <div id="ios-view-sessions" class="ios-view">
+                    <div class="ios-nav-header">
+                      <h3 class="ios-screen-title" data-i18n="iosSessionsTitle">工作台</h3>
+                      <span class="ios-latency-tag">LAN 2ms</span>
+                    </div>
+                    <div id="ios-session-list" class="ios-list-stack"></div>
+                  </div>
+
+                  <!-- 标签 2：审片 / Diff -->
+                  <div id="ios-view-diff" class="ios-view hidden">
+                    <div class="ios-nav-header">
+                      <h3 class="ios-screen-title" data-i18n="iosDiffTitle">代码变更</h3>
+                      <span id="diff-status-badge" class="ios-status-tag pending" data-i18n="statusPending">待确认</span>
+                    </div>
+                    <div class="ios-diff-card">
+                      <div class="ios-diff-filebar">
+                        <code id="diff-filename">src/auth/session.ts</code>
+                        <span class="diff-delta">
+                          <b id="diff-delta-add" class="add-txt">+28</b>
+                          <b id="diff-delta-del" class="del-txt">-4</b>
+                        </span>
+                      </div>
+                      <div id="ios-diff-lines" class="ios-diff-code"></div>
+                      <div class="ios-diff-footer">
+                        <span id="ios-diff-foot-msg" data-i18n="diffWaitingMsg">等待灵动岛或下方按钮确认</span>
+                        <button type="button" id="inline-allow-btn" class="btn-inline-allow" data-i18n="btnAllow">允许</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- 标签 3：机房 -->
+                  <div id="ios-view-hosts" class="ios-view hidden">
+                    <div class="ios-nav-header">
+                      <h3 class="ios-screen-title" data-i18n="iosHostsTitle">主机与存储</h3>
+                      <span class="ios-latency-tag" data-i18n="iosHostsOnline">3 台在线</span>
+                    </div>
+                    <div class="ios-list-stack">
+                      <div class="ios-host-card">
+                        <div class="ios-host-top">
+                          <div>
+                            <div class="ios-host-name">Mac Studio · M4 Max</div>
+                            <div class="ios-host-sub">10.0.0.50 · 128 GB 统一内存</div>
+                          </div>
+                          <span class="status-dot-online"></span>
+                        </div>
+                        <div class="ios-meter"><div class="ios-meter-fill fill-58"></div></div>
+                        <div class="ios-host-meta">
+                          <span>内存 74.2 / 128 GB</span>
+                          <span>42.8M tok/d</span>
+                        </div>
+                      </div>
+
+                      <div class="ios-host-card">
+                        <div class="ios-host-top">
+                          <div>
+                            <div class="ios-host-name">Render Node · RTX 5090</div>
+                            <div class="ios-host-sub">10.0.0.50 · 32 GB GDDR7</div>
+                          </div>
+                          <span class="status-dot-online"></span>
+                        </div>
+                        <div class="ios-meter"><div class="ios-meter-fill fill-64"></div></div>
+                        <div class="ios-host-meta">
+                          <span>显存 20.5 / 32 GB</span>
+                          <span>54°C · OptiX</span>
+                        </div>
+                      </div>
+
+                      <div class="ios-host-card">
+                        <div class="ios-host-top">
+                          <div>
+                            <div class="ios-host-name">NVMe Flash NAS</div>
+                            <div class="ios-host-sub">10.0.0.50 · FTS5 归档索引</div>
+                          </div>
+                          <span class="status-dot-online"></span>
+                        </div>
+                        <div class="ios-meter"><div class="ios-meter-fill fill-34"></div></div>
+                        <div class="ios-host-meta">
+                          <span>读取 1.84 GB/s</span>
+                          <span data-i18n="iosSynced">刚刚同步</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- iOS 26 底部液态玻璃标签栏 -->
+                <div class="ios-tabbar-wrap">
+                  <div id="ios-tabbar" class="ios-liquid-tabbar" role="tablist" aria-label="iOS 视图切换">
+                    <button type="button" class="ios-tab-item active" data-ios-view="sessions">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <rect x="2.5" y="3.5" width="15" height="11" rx="3" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M6.5 8H13.5M6.5 11H10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      </svg>
+                      <span data-i18n="iosTabSessions">工作台</span>
+                    </button>
+                    <button type="button" class="ios-tab-item" data-ios-view="diff">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <path d="M6 4.5V15.5M14 4.5V15.5M3.5 7H8.5M11.5 13H16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      </svg>
+                      <span data-i18n="iosTabDiff">变更</span>
+                      <span id="ios-diff-dot" class="ios-tab-badge">1</span>
+                    </button>
+                    <button type="button" class="ios-tab-item" data-ios-view="hosts">
+                      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+                        <rect x="2.5" y="3" width="15" height="5" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
+                        <rect x="2.5" y="12" width="15" height="5" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
+                        <circle cx="5.5" cy="5.5" r="0.9" fill="currentColor"/>
+                        <circle cx="5.5" cy="14.5" r="0.9" fill="currentColor"/>
+                      </svg>
+                      <span data-i18n="iosTabHosts">主机</span>
+                    </button>
+                  </div>
+                  <div class="ios-home-indicator" aria-hidden="true"></div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="scenario-picker">
-            <div class="control-label-row">
-              <span class="control-label" data-i18n="lblScenario">Simulate Agent Interrupt Scenario</span>
-              <button type="button" id="sim-replay-btn" class="btn-glass btn-xs" data-i18n="simTriggerNew">Reset &amp; Pulse Island</button>
+          <!-- 下方细洁的 3 个文字胶囊切换待审批场景 -->
+          <div class="scenario-bar">
+            <div id="scenario-pills" class="scenario-pills" role="group" aria-label="待审批场景">
+              <button type="button" class="scenario-pill active" data-scenario="0" data-i18n="sc0">auth.ts 鉴权补丁 (+28 / -4)</button>
+              <button type="button" class="scenario-pill" data-scenario="1" data-i18n="sc1">SQLite FTS5 索引重建</button>
+              <button type="button" class="scenario-pill" data-scenario="2" data-i18n="sc2">远端渲染队列 (10.0.0.50)</button>
             </div>
-            <div id="scenario-chips" class="chip-grid cols-1">
-              <button type="button" class="choice-chip choice-row active" data-scenario="0">
-                <span class="chip-title">Claude Code · Apply +28/-4 patch to auth.ts</span>
-                <span class="chip-tag">Scoped Write</span>
-              </button>
-              <button type="button" class="choice-chip choice-row" data-scenario="1">
-                <span class="chip-title">Antigravity · Rebuild SQLite FTS5 Recall Index</span>
-                <span class="chip-tag">Local DB</span>
-              </button>
-              <button type="button" class="choice-chip choice-row" data-scenario="2">
-                <span class="chip-title">Fleet Wake · Dispatch Cycles Render to RTX 5090</span>
-                <span class="chip-tag">LAN GPU</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Interactive iPhone 17 Pro Titanium Hardware Frame -->
-        <div class="iphone-stage">
-          <div class="iphone-bezel">
-            <div class="iphone-screen">
-              <!-- iOS Status Bar -->
-              <div class="ios-statusbar">
-                <span class="ios-time">09:41</span>
-                <div class="ios-status-icons" aria-hidden="true">
-                  <svg viewBox="0 0 18 12" width="15" height="10" fill="currentColor">
-                    <rect x="0" y="7" width="2.6" height="5" rx="0.8"/>
-                    <rect x="4.2" y="5" width="2.6" height="7" rx="0.8"/>
-                    <rect x="8.4" y="2.5" width="2.6" height="9.5" rx="0.8"/>
-                    <rect x="12.6" y="0" width="2.6" height="12" rx="0.8"/>
-                  </svg>
-                  <svg viewBox="0 0 25 12" width="22" height="11" fill="none">
-                    <rect x="0.75" y="1" width="20.5" height="10" rx="2.6" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
-                    <rect x="2.3" y="2.5" width="16.4" height="7" rx="1.4" fill="currentColor"/>
-                    <path d="M22.8 4.2V7.8" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round"/>
-                  </svg>
-                </div>
-              </div>
-
-              <!-- DYNAMIC ISLAND -->
-              <div class="island-anchor">
-                <div id="dynamic-island" class="dynamic-island state-waiting" role="button" tabindex="0" aria-expanded="false" aria-label="Dynamic Island Agent Approval">
-                  <!-- Compact Waiting / Approved Row -->
-                  <div class="island-compact">
-                    <div class="island-left">
-                      <span id="island-dot" class="island-pulse-dot"></span>
-                      <span id="island-compact-text" class="island-title" data-i18n="islandWaiting">Agent Waiting Approval</span>
-                    </div>
-                    <div class="island-waveform" aria-hidden="true">
-                      <span></span><span></span><span></span><span></span>
-                    </div>
-                  </div>
-
-                  <!-- Expanded Approval Sheet inside Dynamic Island -->
-                  <div class="island-expanded-content">
-                    <div class="island-exp-top">
-                      <div class="island-agent-badge">
-                        <span class="badge-dot amber"></span>
-                        <span id="island-exp-agent">Claude Code · Mac Studio</span>
-                      </div>
-                      <span id="island-exp-scope" class="island-scope-pill">Scoped Write</span>
-                    </div>
-                    <div id="island-exp-summary" class="island-exp-title">Apply +28 / -4 patch to src/auth/session.ts</div>
-                    <div id="island-exp-snippet" class="island-code-preview">
-                      <div class="diff-line del">- const ttl = 86400 * 30;</div>
-                      <div class="diff-line add">+ const ttl = rotateRefreshWindow(session.device);</div>
-                      <div class="diff-line add">+ await auditKeychainSignature(token.kid);</div>
-                    </div>
-                    <div class="island-exp-actions">
-                      <button type="button" id="island-deny-btn" class="btn-island-deny" data-i18n="btnDeny">Hold</button>
-                      <button type="button" id="island-approve-btn" class="btn-island-approve" data-i18n="btnApprove">Approve &amp; Land</button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Helper callout pointing to Dynamic Island before first click -->
-                <div id="island-hint-pill" class="island-hint-pill" data-i18n="tapIslandHint">Tap Dynamic Island to inspect &amp; approve</div>
-              </div>
-
-              <!-- Phone Main Viewport -->
-              <div class="ios-viewport">
-                <!-- Screen 1: Live Sessions -->
-                <div id="ios-view-sessions" class="ios-view active">
-                  <div class="ios-nav-header">
-                    <div>
-                      <div class="ios-kicker">SYMHOST GATEWAY :8886</div>
-                      <h3 class="ios-screen-title" data-i18n="iosSessionsTitle">Live Sessions</h3>
-                    </div>
-                    <span id="ios-conn-pill" class="ios-live-pill">LAN 2ms</span>
-                  </div>
-
-                  <div id="ios-session-list" class="ios-card-stack">
-                    <!-- Populated & updated dynamically by playground.js -->
-                  </div>
-
-                  <div class="ios-quick-prompt-box glass-liquid">
-                    <div class="quick-prompt-label" data-i18n="iosQuickDispatch">Quick Dispatch to Mac Studio</div>
-                    <div class="quick-prompt-chips">
-                      <button type="button" class="ios-mini-chip" data-dispatch="test" data-i18n="cmdRunTests">Run unit tests</button>
-                      <button type="button" class="ios-mini-chip" data-dispatch="recall" data-i18n="cmdSearchMemory">Recall auth notes</button>
-                      <button type="button" class="ios-mini-chip" data-dispatch="ledger" data-i18n="cmdTodayBill">Today's token bill</button>
-                    </div>
-                    <div id="ios-dispatch-toast" class="ios-dispatch-reply" data-i18n="cmdDefaultReply">Ready. Tap any command above or approve the Dynamic Island request.</div>
-                  </div>
-                </div>
-
-                <!-- Screen 2: Diff Review -->
-                <div id="ios-view-diff" class="ios-view hidden">
-                  <div class="ios-nav-header">
-                    <div>
-                      <div class="ios-kicker" id="diff-view-agent">CLAUDE CODE · WORKSPACE</div>
-                      <h3 class="ios-screen-title" data-i18n="iosDiffTitle">Diff Review</h3>
-                    </div>
-                    <span id="diff-status-badge" class="ios-status-tag pending" data-i18n="statusPending">Pending</span>
-                  </div>
-
-                  <div class="ios-diff-card glass-liquid">
-                    <div class="ios-diff-filebar">
-                      <code id="diff-filename">src/auth/session.ts</code>
-                      <span class="diff-delta"><b class="add-txt">+28</b> <b class="del-txt">-4</b></span>
-                    </div>
-                    <div id="ios-diff-lines" class="ios-diff-code">
-                      <!-- Rendered by playground.js -->
-                    </div>
-                    <div class="ios-diff-footer" id="ios-diff-footer">
-                      <span id="ios-diff-foot-msg" data-i18n="diffWaitingMsg">Waiting for approval via Dynamic Island</span>
-                      <button type="button" id="inline-approve-btn" class="btn-inline-approve" data-i18n="btnApproveShort">Approve</button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Screen 3: Fleet Telemetry -->
-                <div id="ios-view-fleet" class="ios-view hidden">
-                  <div class="ios-nav-header">
-                    <div>
-                      <div class="ios-kicker">HOME COMPUTE TOPOLOGY</div>
-                      <h3 class="ios-screen-title" data-i18n="iosFleetTitle">Fleet Probes</h3>
-                    </div>
-                    <span class="ios-live-pill">3 Nodes Online</span>
-                  </div>
-
-                  <div class="ios-card-stack">
-                    <div class="fleet-node-card glass-liquid">
-                      <div class="fleet-row-top">
-                        <div>
-                          <div class="fleet-name">Mac Studio · M4 Max</div>
-                          <div class="fleet-sub">128GB Unified · AGY + Gateway :8886</div>
-                        </div>
-                        <span class="badge-dot green"></span>
-                      </div>
-                      <div class="fleet-meter">
-                        <div class="fleet-meter-fill blue" id="meter-studio" style="width: 58%"></div>
-                      </div>
-                      <div class="fleet-stats-row">
-                        <span id="stat-studio-mem">RAM 74.2 / 128 GB</span>
-                        <span>42.8M tok/d</span>
-                      </div>
-                    </div>
-
-                    <div class="fleet-node-card glass-liquid">
-                      <div class="fleet-row-top">
-                        <div>
-                          <div class="fleet-name">RTX 5090 Render Node</div>
-                          <div class="fleet-sub">32GB GDDR7 · Cycles &amp; Video Engine</div>
-                        </div>
-                        <span class="badge-dot green"></span>
-                      </div>
-                      <div class="fleet-meter">
-                        <div class="fleet-meter-fill gold" id="meter-5090" style="width: 67%"></div>
-                      </div>
-                      <div class="fleet-stats-row">
-                        <span id="stat-5090-vram">VRAM 21.4 / 32 GB</span>
-                        <span id="stat-5090-temp">54°C · OptiX</span>
-                      </div>
-                    </div>
-
-                    <div class="fleet-node-card glass-liquid">
-                      <div class="fleet-row-top">
-                        <div>
-                          <div class="fleet-name">NVMe All-Flash NAS</div>
-                          <div class="fleet-sub">10GbE · Palimpsest FTS5 Snapshots</div>
-                        </div>
-                        <span class="badge-dot green"></span>
-                      </div>
-                      <div class="fleet-meter">
-                        <div class="fleet-meter-fill silver" id="meter-nas" style="width: 34%"></div>
-                      </div>
-                      <div class="fleet-stats-row">
-                        <span id="stat-nas-io">1.84 GB/s Read</span>
-                        <span>Synced 1m ago</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- iOS 26 Liquid Glass Floating Capsule Tab Bar -->
-              <div class="ios-tabbar-wrap">
-                <div id="ios-tabbar" class="ios-liquid-tabbar" role="tablist" aria-label="iOS App Views">
-                  <button type="button" class="ios-tab-item active" data-ios-view="sessions">
-                    <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-                      <rect x="2.5" y="3.5" width="15" height="11" rx="3" stroke="currentColor" stroke-width="1.5"/>
-                      <path d="M6.5 8H13.5M6.5 11H10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    </svg>
-                    <span data-i18n="iosTabSessions">Sessions</span>
-                  </button>
-                  <button type="button" class="ios-tab-item" data-ios-view="diff">
-                    <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-                      <path d="M6 4.5V15.5M14 4.5V15.5M3.5 7H8.5M11.5 13H16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                    </svg>
-                    <span data-i18n="iosTabDiff">Diff Review</span>
-                    <span id="ios-diff-dot" class="ios-tab-badge">1</span>
-                  </button>
-                  <button type="button" class="ios-tab-item" data-ios-view="fleet">
-                    <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-                      <rect x="2.5" y="3" width="15" height="5" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
-                      <rect x="2.5" y="12" width="15" height="5" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
-                      <circle cx="5.5" cy="5.5" r="0.9" fill="currentColor"/>
-                      <circle cx="5.5" cy="14.5" r="0.9" fill="currentColor"/>
-                    </svg>
-                    <span data-i18n="iosTabFleet">Fleet</span>
-                  </button>
-                </div>
-                <div class="ios-home-indicator" aria-hidden="true"></div>
-              </div>
-            </div>
+            <button type="button" id="ios-reset-btn" class="link-arrow" data-i18n="simReset">重置审批状态 ›</button>
           </div>
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- TAB 3: 3-SECOND LOCAL CLI & MULTI-VENDOR 90-DAY TOKEN CURVE         -->
+    <!-- 分段 3：90 日曲线（纯白画布多厂商累计/日均算力曲线）                -->
     <!-- =================================================================== -->
-    <section id="panel-cli" role="tabpanel" aria-labelledby="tab-btn-cli" class="tab-panel hidden">
-      <div class="cli-curve-grid">
-        <!-- Top / Left: One-Line Zero-Clone CLI Terminal -->
-        <div class="cli-card glass-panel">
-          <div class="panel-header-row">
+    <section id="panel-curve" role="tabpanel" aria-labelledby="tab-btn-curve" class="tab-panel hidden">
+      <div class="single-col-wrap">
+        <div class="curve-white-surface">
+          <div class="curve-header">
             <div>
-              <div class="section-kicker" data-i18n="cliKicker">ZERO-CLONE SINGLE-FILE ENTRY</div>
-              <h2 class="section-heading" data-i18n="cliHeading">Audit Your Machine in 3 Seconds</h2>
-            </div>
-            <div class="sub-segmented">
-              <button type="button" class="sub-seg-btn active" data-os="unix">macOS / Linux</button>
-              <button type="button" class="sub-seg-btn" data-os="win">PowerShell</button>
-            </div>
-          </div>
-
-          <p class="section-desc" data-i18n="cliDesc">Pure Python 3 standard library. Read-only scans ~/.claude, ~/.codex, ~/.gemini/antigravity, and Cursor state without cloning the 16MB repo or installing a single pip package.</p>
-
-          <div class="cli-command-box">
-            <code id="tab3-cli-text">curl -fsSL https://raw.githubusercontent.com/Mukicheung/SymHost/main/run.py | python3 -</code>
-            <button type="button" id="tab3-copy-btn" class="btn-gold btn-sm" data-i18n="copyCommand">Copy Command</button>
-          </div>
-
-          <div class="terminal-window">
-            <div class="terminal-titlebar">
-              <div class="term-dots" aria-hidden="true">
-                <span></span><span></span><span></span>
-              </div>
-              <span class="term-title">symhost — python3 run.py</span>
-              <button type="button" id="replay-term-btn" class="btn-text-link" data-i18n="replayScan">Replay 3s Scan</button>
-            </div>
-            <pre id="terminal-output" class="terminal-pre"></pre>
-          </div>
-        </div>
-
-        <!-- Bottom / Right: Interactive 90-Day Multi-Vendor Growth Curve -->
-        <div class="curve-card glass-panel">
-          <div class="panel-header-row wrap-gap">
-            <div>
-              <div class="section-kicker" data-i18n="curveKicker">90-DAY MULTI-VENDOR TELEMETRY</div>
-              <h2 class="section-heading" data-i18n="curveHeading">Anthropic · Google · OpenAI Growth Curve</h2>
+              <h2 class="curve-title" data-i18n="curveHeading">90 日多厂商算力曲线</h2>
+              <p class="curve-sub" data-i18n="curveSub">按官方 API 公开单价折算输入、输出与提示词缓存读取。</p>
             </div>
             <div class="curve-controls">
-              <div id="vendor-filter-group" class="sub-segmented">
-                <button type="button" class="sub-seg-btn active" data-vendor="all" data-i18n="vendorAll">All</button>
-                <button type="button" class="sub-seg-btn" data-vendor="anthropic">Anthropic</button>
-                <button type="button" class="sub-seg-btn" data-vendor="google">Google</button>
-                <button type="button" class="sub-seg-btn" data-vendor="openai">OpenAI</button>
+              <div id="metric-filter-group" class="micro-seg" role="group" aria-label="统计维度">
+                <button type="button" class="micro-seg-btn active" data-metric="cumulative" data-i18n="metricCum">累计费用</button>
+                <button type="button" class="micro-seg-btn" data-metric="cost" data-i18n="metricCost">日均费用</button>
+                <button type="button" class="micro-seg-btn" data-metric="tokens" data-i18n="metricTokens">日吞吐量</button>
               </div>
-              <div id="metric-filter-group" class="sub-segmented">
-                <button type="button" class="sub-seg-btn active" data-metric="cost" data-i18n="metricCost">Daily USD</button>
-                <button type="button" class="sub-seg-btn" data-metric="tokens" data-i18n="metricTokens">Daily Tokens</button>
-                <button type="button" class="sub-seg-btn" data-metric="cumulative" data-i18n="metricCum">Cumulative</button>
+              <div id="vendor-filter-group" class="micro-seg" role="group" aria-label="厂商筛选">
+                <button type="button" class="micro-seg-btn active" data-vendor="all" data-i18n="vendorAll">全部</button>
+                <button type="button" class="micro-seg-btn" data-vendor="anthropic">Anthropic</button>
+                <button type="button" class="micro-seg-btn" data-vendor="google">Google</button>
+                <button type="button" class="micro-seg-btn" data-vendor="openai">OpenAI</button>
               </div>
             </div>
           </div>
 
-          <!-- 4 Summary KPIs -->
-          <div class="kpi-strip">
-            <div class="kpi-box">
-              <span class="kpi-label" data-i18n="kpi90Tokens">90D Total Throughput</span>
+          <div class="kpi-hairline-row">
+            <div class="kpi-cell">
+              <span class="kpi-label" data-i18n="kpi90Tokens">90 日总吞吐</span>
               <span class="kpi-val" id="kpi-total-tokens">36.49B</span>
             </div>
-            <div class="kpi-box">
-              <span class="kpi-label" data-i18n="kpi90Bill">Official API Equivalent</span>
-              <span class="kpi-val gold-text" id="kpi-total-cost">$31,723</span>
+            <div class="kpi-cell">
+              <span class="kpi-label" data-i18n="kpi90Bill">官方 API 折算</span>
+              <span class="kpi-val" id="kpi-total-cost">¥229,991</span>
             </div>
-            <div class="kpi-box">
-              <span class="kpi-label" data-i18n="kpiCacheHit">Prompt Cache Hit Rate</span>
+            <div class="kpi-cell">
+              <span class="kpi-label" data-i18n="kpiCacheHit">缓存命中率</span>
               <span class="kpi-val" id="kpi-cache-hit">92.4%</span>
             </div>
-            <div class="kpi-box">
-              <span class="kpi-label" data-i18n="kpiReconcile">9-Way Reconciliation</span>
-              <span class="kpi-val semantic-green" data-i18n="kpiZeroDrift">0.00 Drift</span>
+            <div class="kpi-cell">
+              <span class="kpi-label" data-i18n="kpiReconcile">多源对账差额</span>
+              <span class="kpi-val status-pass" id="kpi-zero-drift">0.00</span>
             </div>
           </div>
 
-          <!-- Interactive Canvas Chart -->
           <div class="chart-stage" id="chart-stage">
-            <canvas id="curve-canvas" width="1200" height="480"></canvas>
+            <canvas id="curve-canvas" width="1200" height="440"></canvas>
             <div id="chart-tooltip" class="chart-tooltip hidden"></div>
           </div>
 
-          <div class="chart-legend">
-            <span class="legend-item"><i class="legend-swatch anthropic"></i>Anthropic (Claude Opus 5.5 / Sonnet 4.6)</span>
-            <span class="legend-item"><i class="legend-swatch google"></i>Google (Antigravity · Gemini 4 Carbon / Neon)</span>
-            <span class="legend-item"><i class="legend-swatch openai"></i>OpenAI (Codex CLI · GPT-6.3 Astra / Sol)</span>
+          <div class="curve-footer">
+            <div class="chart-legend">
+              <span class="legend-item"><i class="legend-dot anthropic"></i>Anthropic (Claude)</span>
+              <span class="legend-item"><i class="legend-dot google"></i>Google (Gemini)</span>
+              <span class="legend-item"><i class="legend-dot openai"></i>OpenAI (Codex / o3)</span>
+            </div>
+            <button type="button" id="curve-copy-cli-btn" class="link-arrow" data-i18n="curveCliLink">复制本机统计命令 ›</button>
           </div>
         </div>
       </div>
@@ -703,16 +416,15 @@
       <div class="footer-left">
         <span class="footer-brand">SymHost</span>
         <span class="footer-sep">·</span>
-        <span data-i18n="footerNote">MIT Open-Source Personal AI Native Runtime. 100% Client-Side Static Playground.</span>
+        <span data-i18n="footerNote">MIT 开源本地 AI 工具套件，浏览器端纯本地运行。</span>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
-        <a href="https://github.com/Mukicheung/SymHost/releases" target="_blank" rel="noopener noreferrer" data-i18n="footerReleases">Standalone Releases</a>
+        <a href="https://github.com/Mukicheung/SymHost" target="_blank" rel="noopener noreferrer" class="link-arrow">GitHub ›</a>
+        <a href="https://github.com/Mukicheung/SymHost/releases" target="_blank" rel="noopener noreferrer" class="link-arrow" data-i18n="footerReleases">版本发布 ›</a>
       </div>
     </div>
   </footer>
 
-  <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="./playground.js"></script>

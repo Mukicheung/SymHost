@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""SymHost Zero-Clone One-Line Local AI Token Audit & 2026 Wrapped Card Generator.
+"""SymHost Zero-Clone Local AI Token Ledger & Report Generator.
 
 Run directly without cloning (100% Python 3 standard library, zero pip dependencies, read-only):
   curl -fsSL https://raw.githubusercontent.com/Mukicheung/SymHost/main/run.py | python3 -
 
 Local flags:
-  python3 run.py                # Scan local logs, print ANSI bilingual ledger & open HTML card
+  python3 run.py                # Scan local logs, print aligned ANSI ledger & open local HTML report
   python3 run.py --no-open      # Generate /tmp/symhost_2026_wrapped.html without opening browser
-  python3 run.py --demo         # Force synthetic 90-day multi-vendor [DEMO] showcase
+  python3 run.py --demo         # Force synthetic 90-day multi-vendor [DEMO] dataset
   python3 run.py --standalone   # Force standalone scanner even inside a cloned SymHost repo
 """
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import json
 import os
 import platform
@@ -269,7 +268,6 @@ def _scan_antigravity_standalone(home: Path) -> dict[str, Any]:
         except OSError:
             continue
 
-        conv_id = entry.name
         conv_steps: dict[Any, dict[str, Any]] = {}
         first_model = ""
         last_model = ""
@@ -695,7 +693,7 @@ def _scan_cursor_readonly(home: Path) -> dict[str, Any]:
                             continue
                         est = max(1, len(btext) // 3)
                         btype = bubble.get("type")
-                        if btype == 2:  # AI response bubble
+                        if btype == 2:
                             out_total += est
                             cr_total += int(hist * 0.88)
                             inp_total += int(hist * 0.12)
@@ -728,12 +726,12 @@ def _scan_cursor_readonly(home: Path) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 def _build_demo_summary(usd_to_cny: float) -> dict[str, Any]:
     """Deterministic [DEMO] sample when running on a clean machine with zero AI logs."""
-    inp = 1_140_200_000
-    out = 218_450_000
-    cw = 64_100_000
-    cr = 14_920_000_000
+    inp = 382_400_000
+    out = 74_600_000
+    cw = 21_000_000
+    cr = 5_706_200_000
     tot = inp + out + cw + cr
-    cost_usd = 18_640.50
+    cost_usd = 6_190.00
     return {
         "is_demo": True,
         "usd_to_cny": usd_to_cny,
@@ -745,20 +743,18 @@ def _build_demo_summary(usd_to_cny: float) -> dict[str, Any]:
         "cache_hit_pct": round(cr / (inp + cw + cr) * 100.0, 2),
         "cost_usd": cost_usd,
         "cost_cny": round(cost_usd * usd_to_cny, 2),
-        "requests": 24_860,
-        "sessions_count": 1_420,
+        "requests": 14_820,
+        "sessions_count": 960,
         "sources": [
-            {"label": "Google Antigravity", "available": True, "sessions": 490, "tokens": 5_820_000_000, "usd": 5_410.20},
-            {"label": "Claude Code", "available": True, "sessions": 510, "tokens": 6_122_750_000, "usd": 7_890.10},
-            {"label": "OpenAI Codex CLI", "available": True, "sessions": 420, "tokens": 4_400_000_000, "usd": 5_340.20},
+            {"label": "Claude Code", "available": True, "sessions": 380, "tokens": 2_598_000_000, "usd": 2_600.00},
+            {"label": "Google Antigravity", "available": True, "sessions": 340, "tokens": 2_102_000_000, "usd": 2_104.50},
+            {"label": "OpenAI Codex CLI", "available": True, "sessions": 240, "tokens": 1_484_200_000, "usd": 1_485.50},
             {"label": "Cursor IDE", "available": False, "sessions": 0, "tokens": 0, "usd": 0.0},
         ],
         "models": [
-            {"model": "claude-opus-5-5", "vendor": "Anthropic", "tokens": 4_810_000_000, "usd": 6_420.00},
-            {"model": "gemini-4-carbon-high", "vendor": "Google", "tokens": 4_290_000_000, "usd": 4_180.50},
-            {"model": "gpt-6.3-astra", "vendor": "OpenAI", "tokens": 3_120_000_000, "usd": 4_390.00},
-            {"model": "claude-sonnet-4-6", "vendor": "Anthropic", "tokens": 2_482_750_000, "usd": 2_190.00},
-            {"model": "gemini-4-neon-high", "vendor": "Google", "tokens": 1_640_000_000, "usd": 1_460.00},
+            {"model": "claude-opus-4-6", "vendor": "Anthropic", "tokens": 2_598_000_000, "usd": 2_600.00},
+            {"model": "gemini-3.1-pro", "vendor": "Google", "tokens": 2_102_000_000, "usd": 2_104.50},
+            {"model": "o3-pro", "vendor": "OpenAI", "tokens": 1_484_200_000, "usd": 1_485.50},
         ],
     }
 
@@ -800,7 +796,6 @@ def _try_repo_ledger_collect(usd_to_cny: float) -> dict[str, Any] | None:
             if not (s["source"] == "sub2api_pg" and not s["available"] and s["total_tokens"] == 0)
         ]
 
-        # Supplement with read-only Cursor probe only if upstream ledger doesn't already include Cursor
         has_upstream_cursor = any("cursor" in s["label"].lower() for s in sources)
         cursor_res = (
             {"available": False, "sessions": 0, "events": []}
@@ -966,7 +961,7 @@ def collect_machine_summary(*, demo: bool = False, standalone: bool = False, usd
 
 
 # ---------------------------------------------------------------------------
-# TERMINAL BILINGUAL ANSI CARD FORMATTER (ZERO EMOJI)
+# TERMINAL ALIGNED ENGINEERING TABLE FORMATTER (ZERO EMOJI, ZERO HYPE)
 # ---------------------------------------------------------------------------
 def _fmt_short_tok(n: int) -> str:
     if n >= 1_000_000_000:
@@ -986,23 +981,10 @@ def _fmt_zh_tok(n: int) -> str:
     return f"{n:,}"
 
 
-def _resolve_tier(usd: float) -> tuple[str, str]:
-    if usd >= 25_000:
-        return ("TIER S+ · SOVEREIGN COMPUTE WHALE", "S+ 主权算力巨鲸")
-    if usd >= 8_000:
-        return ("TIER S  · MULTI-AGENT FLEET OVERLORD", "S 多路蜂群统帅")
-    if usd >= 1_500:
-        return ("TIER A+ · SILICON SYSTEM ARCHITECT", "A+ 硅基系统架构师")
-    if usd >= 200:
-        return ("TIER A  · FULL-STACK AGENT BUILDER", "A 全栈原生开发者")
-    return ("TIER B  · RISING COMPUTE EXPLORER", "B 算力探索先锋")
-
-
 def format_ansi_card(summary: dict[str, Any], html_path: Path) -> str:
     use_color = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
-    GOLD = "\033[38;5;222m" if use_color else ""
-    BLUE = "\033[38;5;75m" if use_color else ""
-    GREEN = "\033[38;5;78m" if use_color else ""
+    BLUE = "\033[38;5;33m" if use_color else ""
+    GREEN = "\033[38;5;35m" if use_color else ""
     DIM = "\033[38;5;244m" if use_color else ""
     BOLD = "\033[1m" if use_color else ""
     RESET = "\033[0m" if use_color else ""
@@ -1010,9 +992,6 @@ def format_ansi_card(summary: dict[str, Any], html_path: Path) -> str:
     tot = summary["total_tokens"]
     usd = summary["cost_usd"]
     cny = summary["cost_cny"]
-    tier_en, tier_zh = _resolve_tier(usd)
-    # Reference ROI against standard $200/mo ($2,400/yr) flagship AI plan
-    ref_roi = max(0.1, usd / 2400.0)
 
     lines: list[str] = []
     rule = f"{DIM}{'=' * 78}{RESET}"
@@ -1020,49 +999,45 @@ def format_ansi_card(summary: dict[str, Any], html_path: Path) -> str:
 
     lines.append("")
     lines.append(rule)
-    lines.append(f"{BOLD}{GOLD}  SYMHOST · 2026 AI COMPUTE WRAPPED & LOCAL TOKEN LEDGER{RESET}")
-    lines.append(f"{DIM}  100% Read-Only Stdlib Audit  |  1 USD = {summary['usd_to_cny']:.2f} CNY  |  Zero Bytes Uploaded{RESET}")
+    lines.append(f"{BOLD}  SYMHOST · LOCAL AI TOKEN LEDGER{RESET}")
+    lines.append(f"{DIM}  Read-Only Stdlib Audit  |  1 USD = {summary['usd_to_cny']:.2f} CNY  |  Zero Bytes Uploaded{RESET}")
     if summary.get("is_demo"):
-        lines.append(f"{GOLD}  [DEMO] Zero local transcripts detected yet — showing 90-day synthetic showcase.{RESET}")
-        lines.append(f"{GOLD}  [演示样本] 本机暂未检出历史 AI 会话日志，以下为内置多厂商演示账单。{RESET}")
+        lines.append(f"{BLUE}  [DEMO] No local transcripts detected — showing built-in multi-vendor sample.{RESET}")
+        lines.append(f"{BLUE}  [示例] 本机暂未检出历史会话日志，以下为内置示例统计数据。{RESET}")
     lines.append(rule)
 
     lines.append(
-        f"  {BOLD}Total Throughput / 总吞吐量   :{RESET} "
+        f"  {BOLD}Total Tokens     / 总吞吐量   :{RESET} "
         f"{BOLD}{_fmt_short_tok(tot)}{RESET} ({_fmt_zh_tok(tot)} / {tot:,} Tokens)"
     )
     lines.append(
-        f"  {BOLD}API Equivalent   / 等效总账单 :{RESET} "
-        f"{BOLD}{GOLD}${usd:,.2f} USD{RESET}  /  {BOLD}{GOLD}¥{cny:,.0f} CNY{RESET}"
+        f"  {BOLD}API Equivalent   / 官方折算   :{RESET} "
+        f"{BOLD}¥{cny:,.0f} CNY{RESET}  /  {BOLD}${usd:,.2f} USD{RESET}"
     )
     lines.append(
         f"  {BOLD}Prompt Cache Hit / 缓存命中率 :{RESET} "
         f"{GREEN}{summary['cache_hit_pct']:.2f}%{RESET} (Cache Read {_fmt_short_tok(summary['cache_read_tokens'])})"
     )
     lines.append(
-        f"  {BOLD}Compute Tier     / 段位认证   :{RESET} "
-        f"{BLUE}{tier_en}{RESET} ({tier_zh})"
-    )
-    lines.append(
-        f"  {BOLD}Subscription ROI / 回本参考   :{RESET} "
-        f"{GREEN}{ref_roi:.1f}x{RESET} vs $200/mo Pro/Max Annual Plan ($2,400/yr)"
+        f"  {BOLD}Sessions & Reqs  / 会话与请求 :{RESET} "
+        f"{summary['sessions_count']:,} sessions  ·  {summary['requests']:,} requests"
     )
 
     lines.append("")
-    lines.append(f"  {BOLD}[Token Bucket Breakdown / 四桶精确构成]{RESET}")
+    lines.append(f"  {BOLD}[Token Bucket Breakdown / 四桶构成]{RESET}")
     lines.append(thin)
     buckets = [
-        ("Cache Read  (缓存读)", summary["cache_read_tokens"]),
-        ("Input       (净输入)", summary["input_tokens"]),
-        ("Output      (净输出)", summary["output_tokens"]),
-        ("Cache Write (缓存写)", summary["cache_write_tokens"]),
+        ("Cache Read  (缓存读取)", summary["cache_read_tokens"]),
+        ("Input       (净输入)  ", summary["input_tokens"]),
+        ("Output      (净输出)  ", summary["output_tokens"]),
+        ("Cache Write (缓存写入)", summary["cache_write_tokens"]),
     ]
     for b_label, b_val in buckets:
         pct = (b_val / tot * 100.0) if tot > 0 else 0.0
         lines.append(f"    {b_label:<22} {b_val:>16,}  ({pct:>5.1f}%)   {_fmt_short_tok(b_val):>8}")
 
     lines.append("")
-    lines.append(f"  {BOLD}[Local Platforms Scanned / 本机平台明细]{RESET}")
+    lines.append(f"  {BOLD}[Local Clients Scanned / 本机客户端明细]{RESET}")
     lines.append(thin)
     for src in summary["sources"]:
         tag = f"{GREEN}ACTIVE{RESET}" if (src["available"] and src["tokens"] > 0) else (f"{DIM}READY {RESET}" if src["available"] else f"{DIM}ABSENT{RESET}")
@@ -1073,93 +1048,94 @@ def format_ansi_card(summary: dict[str, Any], html_path: Path) -> str:
 
     if summary["models"]:
         lines.append("")
-        lines.append(f"  {BOLD}[Top Models by Official API Value / 主力模型排行]{RESET}")
+        lines.append(f"  {BOLD}[Primary Models by API Value / 主力模型明细]{RESET}")
         lines.append(thin)
         for idx, m in enumerate(summary["models"][:5], start=1):
             lines.append(
-                f"    #{idx}  {m['model']:<30} [{m['vendor']:<10}]  "
+                f"    {idx:>2}. {m['model']:<30} [{m['vendor']:<10}]  "
                 f"{_fmt_short_tok(m['tokens']):>9}   ${m['usd']:>10,.2f}"
             )
 
     lines.append(rule)
-    lines.append(f"  {BOLD}Interactive Black-Gold Share Card :{RESET} {BLUE}{html_path}{RESET}")
-    lines.append(f"  {BOLD}Star SymHost & Unlock Full Suite  :{RESET} {GOLD}{REPO_URL}{RESET}")
+    lines.append(f"  {BOLD}Local HTML Report :{RESET} {BLUE}{html_path}{RESET}")
+    lines.append(f"  {BOLD}GitHub Repository :{RESET} {REPO_URL}")
     lines.append(rule)
     lines.append("")
     return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
-# SELF-CONTAINED INTERACTIVE BLACK-GOLD HTML CARD GENERATOR
+# SELF-CONTAINED APPLE DAYLIGHT HTML REPORT GENERATOR (#F5F5F7 / #FFFFFF)
 # ---------------------------------------------------------------------------
 def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
     payload_json = json.dumps(summary, ensure_ascii=False)
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>SymHost · 2026 AI Compute Centurion Card</title>
+<title>SymHost — 本地 Token 算力账单</title>
 <style>
   :root {{
-    --bg: #06070a;
-    --panel: rgba(19, 22, 31, 0.84);
-    --border: rgba(255, 255, 255, 0.11);
-    --gold: #d8b476;
-    --gold-bright: #f2d59e;
-    --text: #f5f6f8;
-    --muted: #98a0b0;
-    --green: #30d158;
-    --sans: "SF Pro Display", "Source Han Sans SC", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
-    --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --track: #e8e8ed;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --tertiary: #86868b;
+    --line: rgba(0, 0, 0, 0.06);
+    --blue: #0071e3;
+    --blue-hover: #0077ed;
+    --link: #0066cc;
+    --sans: "Source Han Sans SC", "思源黑体", -apple-system, "SF Pro Display", "PingFang SC", sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   }}
   * {{ box-sizing: border-box; }}
   body {{
     margin: 0;
     min-height: 100vh;
-    background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(216,180,118,0.13), transparent 70%), var(--bg);
+    background-color: var(--bg);
     color: var(--text);
     font-family: var(--sans);
+    font-variant-numeric: tabular-nums;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 28px 18px 56px;
+    padding: 36px 20px 64px;
     -webkit-font-smoothing: antialiased;
   }}
   .topbar {{
     width: 100%;
-    max-width: 980px;
+    max-width: 960px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
     flex-wrap: wrap;
   }}
   .brand {{
-    font-weight: 700;
+    font-weight: 600;
     font-size: 17px;
-    letter-spacing: -0.02em;
     display: flex;
     align-items: center;
     gap: 10px;
   }}
-  .demo-pill {{
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--gold-bright);
-    background: rgba(216,180,118,0.14);
-    border: 1px solid rgba(216,180,118,0.38);
-    padding: 3px 9px;
-    border-radius: 999px;
+  .demo-tag {{
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    background: var(--track);
+    padding: 3px 10px;
+    border-radius: 980px;
   }}
   .toolbar {{
     width: 100%;
-    max-width: 980px;
-    background: var(--panel);
-    border: 1px solid var(--border);
+    max-width: 960px;
+    background: var(--card);
+    border: 1px solid var(--line);
     border-radius: 16px;
-    padding: 13px 16px;
+    padding: 12px 16px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1168,49 +1144,76 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
     margin-bottom: 18px;
   }}
   .group {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
-  .btn {{
-    background: rgba(255,255,255,0.06);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 8px 14px;
-    border-radius: 10px;
+  .seg {{
+    display: inline-flex;
+    background: var(--track);
+    padding: 2px;
+    border-radius: 8px;
+  }}
+  .seg-btn {{
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 5px 12px;
+    border-radius: 6.5px;
     font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }}
+  .seg-btn.active {{
+    background: #ffffff;
+    color: var(--text);
     font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  }}
+  .btn-primary {{
+    background: var(--blue);
+    color: #ffffff;
+    border: none;
+    padding: 9px 20px;
+    border-radius: 980px;
+    font-size: 13.5px;
+    font-weight: 500;
     cursor: pointer;
     text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    font-family: inherit;
   }}
-  .btn:hover {{ background: rgba(255,255,255,0.12); }}
-  .btn.active {{ background: rgba(216,180,118,0.18); border-color: rgba(216,180,118,0.5); color: var(--gold-bright); }}
-  .btn-gold {{
-    background: linear-gradient(135deg, #efd39c, #c59b58);
-    color: #120e07;
-    border: 1px solid rgba(255,238,200,0.5);
-    font-weight: 700;
-  }}
-  .btn-gold:hover {{ filter: brightness(1.06); }}
-  .handle-input {{
-    background: rgba(0,0,0,0.45);
-    border: 1px solid var(--border);
+  .btn-primary:hover {{ background: var(--blue-hover); }}
+  .btn-secondary {{
+    background: var(--card);
     color: var(--text);
-    border-radius: 9px;
-    padding: 7px 11px;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    width: 165px;
+    border: 1px solid var(--line);
+    padding: 9px 18px;
+    border-radius: 980px;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    font-family: inherit;
   }}
+  .link-arrow {{
+    color: var(--link);
+    font-size: 13px;
+    text-decoration: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+  }}
+  .link-arrow:hover {{ text-decoration: underline; }}
   .stage {{
     width: 100%;
-    max-width: 980px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 20px;
+    max-width: 960px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 18px;
     display: flex;
     justify-content: center;
-    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+  }}
+  .stage.keynote {{
+    background: #0c0c0e;
   }}
   canvas {{
     width: 100%;
@@ -1220,24 +1223,25 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
     display: block;
   }}
   canvas.portrait {{
-    max-width: 480px;
+    max-width: 470px;
   }}
   .actions {{
     width: 100%;
-    max-width: 980px;
+    max-width: 960px;
     margin-top: 18px;
     display: flex;
     gap: 12px;
     justify-content: space-between;
+    align-items: center;
     flex-wrap: wrap;
   }}
   .toast {{
     position: fixed;
-    bottom: 22px;
-    background: rgba(16, 19, 27, 0.96);
-    border: 1px solid rgba(216,180,118,0.5);
+    bottom: 24px;
+    background: rgba(29, 29, 31, 0.92);
+    color: #ffffff;
     padding: 9px 18px;
-    border-radius: 999px;
+    border-radius: 980px;
     font-size: 13px;
     display: none;
   }}
@@ -1246,36 +1250,39 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
 <body>
   <div class="topbar">
     <div class="brand">
-      <span>SymHost · 2026 AI Compute Wrapped</span>
-      <span id="demo-badge" class="demo-pill" style="display:none">[DEMO SAMPLE]</span>
+      <span id="brand-title">SymHost · 本地 Token 算力账单</span>
+      <span id="demo-badge" class="demo-tag" style="display:none"></span>
     </div>
     <div class="group">
-      <button type="button" id="lang-btn" class="btn">EN / 简体中文</button>
-      <a href="{REPO_URL}" target="_blank" rel="noopener noreferrer" id="star-btn" class="btn btn-gold">Star Mukicheung/SymHost on GitHub</a>
+      <button type="button" id="lang-btn" class="btn-secondary">中文 / EN</button>
+      <a href="{REPO_URL}" target="_blank" rel="noopener noreferrer" class="btn-secondary">GitHub</a>
     </div>
   </div>
 
   <div class="toolbar">
     <div class="group">
-      <input type="text" id="handle-input" class="handle-input" placeholder="@your-handle" maxlength="36" />
-      <button type="button" class="btn active" data-ratio="16:9">16:9 X / Desktop</button>
-      <button type="button" class="btn" data-ratio="3:4">3:4 RedNote / Mobile</button>
+      <div class="seg">
+        <button type="button" class="seg-btn active" data-style="daylight" id="btn-daylight">浅色账单</button>
+        <button type="button" class="seg-btn" data-style="keynote" id="btn-keynote">纯黑极简</button>
+      </div>
+      <div class="seg">
+        <button type="button" class="seg-btn active" data-ratio="16:9">16:9</button>
+        <button type="button" class="seg-btn" data-ratio="3:4">3:4</button>
+      </div>
     </div>
-    <div class="group">
-      <button type="button" id="seal-btn" class="btn">Star &amp; Stamp Gold Genesis Seal</button>
-    </div>
+    <a href="https://mukicheung.github.io/SymHost/" target="_blank" rel="noopener noreferrer" class="link-arrow" id="online-link">在线预览与 iOS 26 随身总控 ›</a>
   </div>
 
-  <div class="stage">
+  <div id="stage-box" class="stage">
     <canvas id="card-canvas" width="1600" height="900"></canvas>
   </div>
 
   <div class="actions">
     <div class="group">
-      <button type="button" id="save-btn" class="btn btn-gold">Save 2x Retina PNG Card</button>
-      <button type="button" id="copy-btn" class="btn">Copy Share Caption</button>
+      <button type="button" id="save-btn" class="btn-primary">下载 PNG 账单图</button>
+      <button type="button" id="copy-btn" class="btn-secondary">复制文本摘要</button>
     </div>
-    <a href="https://mukicheung.github.io/SymHost/" target="_blank" rel="noopener noreferrer" class="btn">Open Online Interactive Playground</a>
+    <a href="{REPO_URL}" target="_blank" rel="noopener noreferrer" class="link-arrow">github.com/Mukicheung/SymHost ›</a>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -1284,16 +1291,9 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
 (function() {{
   const DATA = {payload_json};
   const REPO_URL = "{REPO_URL}";
-  let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  let lang = (navigator.language || "zh").toLowerCase().startsWith("zh") ? "zh" : "en";
+  let styleMode = "daylight";
   let ratio = "16:9";
-  let handle = "local-builder";
-  let sealUnlocked = false;
-
-  if (DATA.is_demo) {{
-    const db = document.getElementById("demo-badge");
-    db.style.display = "inline-block";
-    db.textContent = lang === "zh" ? "[演示样本 — 本机暂未检出历史日志]" : "[DEMO SAMPLE — Zero local logs detected]";
-  }}
 
   function encodeQR(text) {{
     const bytes = Array.from(new TextEncoder().encode(text));
@@ -1381,7 +1381,8 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
   }}
 
   const QR = encodeQR(REPO_URL);
-  const fmtTok = n => n >= 1e9 ? (n/1e9).toFixed(2) + "B" : n >= 1e6 ? (n/1e6).toFixed(1) + "M" : Math.round(n).toLocaleString();
+  const fmtEn = n => n >= 1e9 ? (n/1e9).toFixed(2) + "B" : n >= 1e6 ? (n/1e6).toFixed(1) + "M" : Math.round(n).toLocaleString("en-US");
+  const fmtZh = n => n >= 1e8 ? (n/1e8).toFixed(2) + " 亿" : n >= 1e4 ? (n/1e4).toFixed(1) + " 万" : Math.round(n).toLocaleString("en-US");
 
   function rrect(ctx, x, y, w, h, r) {{
     ctx.beginPath();
@@ -1389,109 +1390,10 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
     ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
   }}
 
-  function render() {{
-    const cv = document.getElementById("card-canvas");
-    const port = ratio === "3:4";
-    const W = port ? 1200 : 1600, H = port ? 1600 : 900;
-    cv.width = W; cv.height = H;
-    cv.classList.toggle("portrait", port);
-    const ctx = cv.getContext("2d");
-
-    const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#0b0d13"); bg.addColorStop(0.5, "#121620"); bg.addColorStop(1, "#07080c");
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-
-    const pad = 44;
-    rrect(ctx, pad, pad, W - pad*2, H - pad*2, 26);
-    ctx.strokeStyle = "rgba(216,180,118,0.55)"; ctx.lineWidth = 2.2; ctx.stroke();
-
-    const lx = pad + 46, rx = W - pad - 46;
-    const Mono = "'SF Mono', Menlo, Consolas, monospace";
-    const Sans = "'SF Pro Display', 'Source Han Sans SC', sans-serif";
-
-    ctx.textAlign = "left"; ctx.textBaseline = "top";
-    ctx.fillStyle = "#f2d59e"; ctx.font = "700 22px " + Mono;
-    ctx.fillText("SYMHOST // 2026 CENTURION LEDGER", lx, pad + 38);
-
-    ctx.fillStyle = DATA.is_demo ? "#f5a623" : "#30d158";
-    ctx.font = "600 15px " + Mono;
-    const modeTxt = DATA.is_demo
-      ? (lang === "zh" ? "[DEMO 演示样本 · 零本地记录]" : "[DEMO SHOWCASE · ZERO LOCAL LOGS]")
-      : (lang === "zh" ? "本机只读审计核验 · 零字节上传" : "VERIFIED LOCAL STDLIB AUDIT · ZERO UPLOAD");
-    ctx.fillText(modeTxt, lx, pad + 70);
-
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#f5f6f8"; ctx.font = "600 20px " + Mono;
-    ctx.fillText("@" + (handle || "local-builder"), rx, pad + 40);
-    ctx.fillStyle = "#98a0b0"; ctx.font = "500 14px " + Mono;
-    ctx.fillText(DATA.sessions_count.toLocaleString() + " SESSIONS · " + DATA.requests.toLocaleString() + " REQS", rx, pad + 70);
-
-    const hy = port ? pad + 185 : pad + 155;
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#98a0b0"; ctx.font = "600 16px " + Mono;
-    ctx.fillText(lang === "zh" ? "官方 API 等效总账单" : "OFFICIAL API EQUIVALENT BILL", lx, hy);
-
-    const grad = ctx.createLinearGradient(lx, hy + 26, lx + 520, hy + 125);
-    grad.addColorStop(0, "#fff6e3"); grad.addColorStop(0.6, "#eac888"); grad.addColorStop(1, "#b88d48");
-    ctx.fillStyle = grad; ctx.font = "800 " + (port ? "88px " : "96px ") + Mono;
-    ctx.fillText("$" + DATA.cost_usd.toLocaleString("en-US", {{minimumFractionDigits: 2, maximumFractionDigits: 2}}), lx, hy + 28);
-
-    const roi = Math.max(0.1, DATA.cost_usd / 2400).toFixed(1) + "x ROI";
-    ctx.fillStyle = "#cfd6e4"; ctx.font = "600 25px " + Mono;
-    ctx.fillText("≈ ¥" + Math.round(DATA.cost_cny).toLocaleString("en-US") + " CNY   |   " + roi + " (vs $200/mo Plan)", lx, hy + 138);
-
-    // 4-Bucket bar
-    const by = port ? hy + 230 : hy + 205;
-    const bw = port ? W - lx*2 : W - lx*2 - 260;
-    const tot = Math.max(1, DATA.total_tokens);
-    const crW = Math.max(10, Math.round((DATA.cache_read_tokens / tot) * bw));
-    const inW = Math.max(8, Math.round(((DATA.input_tokens + DATA.cache_write_tokens) / tot) * bw));
-    rrect(ctx, lx, by, bw, 14, 7); ctx.fillStyle = "rgba(255,255,255,0.09)"; ctx.fill();
-    rrect(ctx, lx, by, crW, 14, 7); ctx.fillStyle = "#d8b476"; ctx.fill();
-    ctx.fillStyle = "#4da3ff"; ctx.fillRect(lx + crW, by, inW, 14);
-    ctx.fillStyle = "#f5f6f8"; ctx.fillRect(lx + crW + inW, by, Math.max(4, bw - crW - inW), 14);
-
-    // KPI Cards
-    const gy = port ? by + 76 : by + 56;
-    const tierTxt = DATA.cost_usd >= 25000 ? (lang === "zh" ? "S+ 主权算力巨鲸" : "S+ COMPUTE WHALE")
-      : DATA.cost_usd >= 8000 ? (lang === "zh" ? "S 多路蜂群统帅" : "S FLEET OVERLORD")
-      : (lang === "zh" ? "A+ 硅基系统架构师" : "A+ SILICON ARCHITECT");
-    const topModel = (DATA.models && DATA.models[0]) ? DATA.models[0].model : "gemini-4-carbon";
-    const cards = [
-      [lang === "zh" ? "总吞吐量" : "TOTAL TOKENS", fmtTok(DATA.total_tokens)],
-      [lang === "zh" ? "缓存命中率" : "CACHE HIT RATE", DATA.cache_hit_pct.toFixed(1) + "%"],
-      [lang === "zh" ? "算力段位" : "COMPUTE TIER", tierTxt],
-      [lang === "zh" ? "头号主力模型" : "TOP ENGINE", topModel]
-    ];
-
-    cards.forEach((c, i) => {{
-      const cwBox = port ? 485 : 290;
-      const chBox = port ? 115 : 96;
-      const cx = port ? lx + (i % 2) * 515 : lx + (i % 3) * 308;
-      const cy = port ? gy + Math.floor(i / 2) * 140 : gy + Math.floor(i / 3) * 114;
-      if (!port && i === 3) {{
-        ctx.fillStyle = "#98a0b0"; ctx.font = "600 14px " + Mono;
-        ctx.fillText(c[0] + ": ", lx, H - pad - 66);
-        ctx.fillStyle = "#f2d59e"; ctx.font = "700 19px " + Mono;
-        ctx.fillText(c[1], lx + 150, H - pad - 69);
-        return;
-      }}
-      rrect(ctx, cx, cy, cwBox, chBox, 14);
-      ctx.fillStyle = "rgba(255,255,255,0.038)"; ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.09)"; ctx.lineWidth = 1; ctx.stroke();
-      ctx.fillStyle = "#8d95a6"; ctx.font = "600 13px " + Mono;
-      ctx.fillText(c[0], cx + 20, cy + 18);
-      ctx.fillStyle = "#f5f6f8"; ctx.font = "700 24px " + Sans;
-      ctx.fillText(c[1], cx + 20, cy + 48);
-    }});
-
-    // Real Scannable QR Code bottom-right
-    const qSize = port ? 182 : 156;
-    const qx = rx - qSize, qy = H - pad - 42 - qSize;
-    rrect(ctx, qx, qy, qSize, qSize, 12);
-    ctx.fillStyle = "#f5e6c8"; ctx.fill();
-    const n = QR.length, quiet = 3, cell = qSize / (n + quiet * 2);
-    ctx.fillStyle = "#090b10";
+  function drawQR(ctx, qx, qy, qSize, fg, bg, quiet) {{
+    if (bg) {{ rrect(ctx, qx, qy, qSize, qSize, 8); ctx.fillStyle = bg; ctx.fill(); }}
+    const n = QR.length, cell = qSize / (n + quiet * 2);
+    ctx.fillStyle = fg;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {{
       if (QR[r][c]) {{
         const px = Math.floor(qx + (c + quiet) * cell);
@@ -1499,28 +1401,221 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
         ctx.fillRect(px, py, Math.ceil(qx + (c + quiet + 1) * cell) - px, Math.ceil(qy + (r + quiet + 1) * cell) - py);
       }}
     }}
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#d8b476"; ctx.font = "700 13px " + Mono;
-    ctx.fillText(lang === "zh" ? "扫码 3 秒盘点本机 AI 账单" : "SCAN FOR 3-SEC LOCAL AUDIT", qx - 18, qy + qSize - 42);
-    ctx.fillStyle = "#98a0b0"; ctx.font = "500 14px " + Mono;
-    ctx.fillText("github.com/Mukicheung/SymHost", qx - 18, qy + qSize - 20);
+  }}
 
-    if (sealUnlocked) {{
-      ctx.save();
-      ctx.translate(port ? W - pad - 165 : W - pad - 290, port ? pad + 255 : pad + 230);
-      ctx.rotate(-0.14);
-      ctx.beginPath(); ctx.arc(0, 0, 82, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(216,180,118,0.16)"; ctx.fill();
-      ctx.strokeStyle = "#f2d59e"; ctx.lineWidth = 3; ctx.stroke();
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillStyle = "#f2d59e"; ctx.font = "700 15px " + Mono;
-      ctx.fillText("SYMHOST GENESIS", 0, -24);
-      ctx.font = "800 19px " + Mono;
-      ctx.fillText("STARRED", 0, 3);
-      ctx.font = "600 13px " + Mono;
-      ctx.fillText("VERIFIED BUILDER", 0, 27);
-      ctx.restore();
+  function getVendorShares() {{
+    let a = 0, g = 0, o = 0;
+    (DATA.models || []).forEach(m => {{
+      const v = (m.vendor || "").toLowerCase();
+      if (v.includes("anthropic")) a += m.usd || 0;
+      else if (v.includes("google")) g += m.usd || 0;
+      else o += m.usd || 0;
+    }});
+    const s = a + g + o;
+    if (s <= 0) return {{ anthropic: 0.42, google: 0.34, openai: 0.24 }};
+    return {{ anthropic: Math.max(0.08, a/s), google: Math.max(0.08, g/s), openai: Math.max(0.08, o/s) }};
+  }}
+
+  function drawCurves(ctx, x, y, w, h, shares, dark) {{
+    const steps = 48;
+    const maxS = Math.max(shares.anthropic, shares.google, shares.openai, 0.25) * 1.12;
+    const list = [
+      {{ stroke: "#E65A28", fill: dark ? "rgba(230,90,40,0.22)" : "rgba(230,90,40,0.14)", w: shares.anthropic, ph: 0.2 }},
+      {{ stroke: "#0071E3", fill: dark ? "rgba(0,113,227,0.22)" : "rgba(0,113,227,0.14)", w: shares.google, ph: 1.1 }},
+      {{ stroke: dark ? "rgba(245,245,247,0.86)" : "#1D1D1F", fill: dark ? "rgba(245,245,247,0.13)" : "rgba(29,29,31,0.08)", w: shares.openai, ph: 2.0 }}
+    ];
+    if (!dark) {{
+      for (let i = 0; i <= 3; i++) {{
+        const gy = y + (i/3)*h;
+        ctx.strokeStyle = "rgba(0,0,0,0.05)"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x+w, gy); ctx.stroke();
+      }}
     }}
+    list.forEach(s => {{
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {{
+        const u = i / steps;
+        pts.push(Math.max(0.015, Math.pow(u, 1.38) * (0.92 + 0.08 * Math.sin(u * 6.9 + s.ph))) * s.w);
+      }}
+      ctx.beginPath();
+      pts.forEach((v, idx) => {{
+        const px = x + (idx/steps)*w, py = y + h - (v/maxS)*h;
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }});
+      ctx.lineTo(x+w, y+h); ctx.lineTo(x, y+h); ctx.closePath();
+      const grd = ctx.createLinearGradient(0, y, 0, y+h);
+      grd.addColorStop(0, s.fill); grd.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grd; ctx.fill();
+
+      ctx.beginPath();
+      pts.forEach((v, idx) => {{
+        const px = x + (idx/steps)*w, py = y + h - (v/maxS)*h;
+        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }});
+      ctx.strokeStyle = s.stroke; ctx.lineWidth = dark ? 3 : 2.5; ctx.stroke();
+    }});
+  }}
+
+  function syncLabels() {{
+    document.getElementById("brand-title").textContent = lang === "zh" ? "SymHost · 本地 Token 算力账单" : "SymHost · Local Token Ledger";
+    document.getElementById("btn-daylight").textContent = lang === "zh" ? "浅色账单" : "Daylight";
+    document.getElementById("btn-keynote").textContent = lang === "zh" ? "纯黑极简" : "Keynote Black";
+    document.getElementById("online-link").textContent = lang === "zh" ? "在线预览与 iOS 26 随身总控 ›" : "Online Preview & iOS 26 Cockpit ›";
+    document.getElementById("save-btn").textContent = lang === "zh" ? "下载 PNG 账单图" : "Download PNG (2x)";
+    document.getElementById("copy-btn").textContent = lang === "zh" ? "复制文本摘要" : "Copy Summary";
+    if (DATA.is_demo) {{
+      const db = document.getElementById("demo-badge");
+      db.style.display = "inline-block";
+      db.textContent = lang === "zh" ? "示例数据" : "Demo Sample";
+    }}
+  }}
+
+  function render() {{
+    syncLabels();
+    const cv = document.getElementById("card-canvas");
+    const port = ratio === "3:4";
+    const W = port ? 1200 : 1600, H = port ? 1600 : 900;
+    cv.width = W; cv.height = H;
+    cv.classList.toggle("portrait", port);
+    document.getElementById("stage-box").classList.toggle("keynote", styleMode === "keynote");
+    const ctx = cv.getContext("2d");
+    const Sans = '"Source Han Sans SC", "思源黑体", -apple-system, "SF Pro Display", "PingFang SC", sans-serif';
+    const Mono = '"SF Mono", Menlo, Consolas, monospace';
+    const rawShares = getVendorShares();
+    const sumS = rawShares.anthropic + rawShares.google + rawShares.openai;
+    const shares = {{ anthropic: rawShares.anthropic/sumS, google: rawShares.google/sumS, openai: rawShares.openai/sumS }};
+    const aPct = Math.round(shares.anthropic * 100), gPct = Math.round(shares.google * 100), oPct = Math.max(1, 100 - aPct - gPct);
+
+    const cnyStr = "¥" + Math.round(DATA.cost_cny).toLocaleString("en-US");
+    const usdStr = "$" + Math.round(DATA.cost_usd).toLocaleString("en-US");
+
+    if (styleMode === "keynote") {{
+      ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, W, H);
+      const mx = port ? 88 : 96, my = port ? 98 : 80;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.save();
+      ctx.fillStyle = "#FFFFFF"; ctx.font = "200 " + (port ? "74px " : "82px ") + Sans;
+      ctx.shadowColor = "rgba(255,255,255,0.28)"; ctx.shadowBlur = 52;
+      ctx.fillText(DATA.total_tokens.toLocaleString("en-US"), mx, my);
+      ctx.restore();
+      ctx.fillStyle = "rgba(245,245,247,0.46)"; ctx.font = "400 17px " + Mono;
+      ctx.fillText("TOKENS", mx + 2, my + (port ? 88 : 96));
+
+      const mainB = lang === "zh" ? cnyStr : usdStr;
+      const subB = lang === "zh" ? usdStr : cnyStr;
+      if (port) {{
+        ctx.fillStyle = "#F39A4A"; ctx.font = "300 68px " + Sans;
+        ctx.fillText(mainB, mx, my + 168);
+        ctx.fillStyle = "rgba(245,245,247,0.46)"; ctx.font = "400 20px " + Sans;
+        ctx.fillText(subB, mx, my + 248);
+      }} else {{
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#F39A4A"; ctx.font = "300 72px " + Sans;
+        ctx.fillText(mainB, W - mx, my + 6);
+        ctx.fillStyle = "rgba(245,245,247,0.46)"; ctx.font = "400 19px " + Sans;
+        ctx.fillText(subB, W - mx, my + 94);
+      }}
+
+      drawCurves(ctx, mx, port ? my + 340 : my + 195, W - mx * 2, port ? 680 : 375, shares, true);
+
+      const by = H - my - 22;
+      let dx = mx;
+      [
+        ["Anthropic " + aPct + "%", "#E65A28"],
+        ["Google " + gPct + "%", "#0071E3"],
+        ["OpenAI " + oPct + "%", "rgba(245,245,247,0.86)"]
+      ].forEach(it => {{
+        ctx.beginPath(); ctx.arc(dx + 5, by + 9, 4.5, 0, Math.PI * 2); ctx.fillStyle = it[1]; ctx.fill();
+        ctx.textAlign = "left"; ctx.fillStyle = "rgba(245,245,247,0.46)"; ctx.font = "400 16px " + Sans;
+        ctx.fillText(it[0], dx + 17, by);
+        dx += ctx.measureText(it[0]).width + 42;
+      }});
+
+      const qS = port ? 114 : 94;
+      drawQR(ctx, W - mx - qS, H - my - qS, qS, "rgba(245,245,247,0.9)", "#000000", 2);
+      ctx.textAlign = "right"; ctx.fillStyle = "rgba(245,245,247,0.42)"; ctx.font = "400 15px " + Mono;
+      ctx.fillText("github.com/Mukicheung/SymHost", W - mx - qS - 18, by + 1);
+      return;
+    }}
+
+    // Daylight (#F5F5F7 + #FFFFFF)
+    ctx.fillStyle = "#F5F5F7"; ctx.fillRect(0, 0, W, H);
+    const pad = port ? 48 : 42;
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.04)"; ctx.shadowBlur = 28; ctx.shadowOffsetY = 8;
+    rrect(ctx, pad, pad, W - pad*2, H - pad*2, 28);
+    ctx.fillStyle = "#FFFFFF"; ctx.fill();
+    ctx.restore();
+
+    const ix = pad + 56, ir = W - pad - 56, iw = ir - ix;
+    const line = y => {{ ctx.strokeStyle = "rgba(0,0,0,0.06)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ix, y); ctx.lineTo(ir, y); ctx.stroke(); }};
+
+    const topY = pad + 40;
+    ctx.textBaseline = "top"; ctx.textAlign = "left";
+    ctx.fillStyle = "#86868B"; ctx.font = "500 15px " + Sans;
+    ctx.fillText(lang === "zh" ? "AI TOKEN LEDGER · 本地算力账单" : "AI TOKEN LEDGER · LOCAL AUDIT", ix, topY);
+    ctx.textAlign = "right"; ctx.font = "400 14.5px " + Sans;
+    ctx.fillText(DATA.sessions_count.toLocaleString("en-US") + (lang === "zh" ? " 个会话 · 纯本地统计" : " sessions · Read-only audit"), ir, topY);
+
+    const tokMain = (lang === "zh" ? fmtZh(DATA.total_tokens) : fmtEn(DATA.total_tokens)) + " Tokens";
+    const billMain = lang === "zh" ? cnyStr : usdStr;
+    const billSub = lang === "zh" ? (usdStr + " USD · 官方 API 等效折算") : (cnyStr + " CNY · Official API Equiv.");
+
+    let div1 = 0;
+    if (port) {{
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#1D1D1F"; ctx.font = "300 72px " + Sans; ctx.fillText(tokMain, ix, topY + 42);
+      ctx.fillStyle = "#6E6E73"; ctx.font = "400 17px " + Sans;
+      ctx.fillText(DATA.total_tokens.toLocaleString("en-US") + " · Cache " + DATA.cache_hit_pct.toFixed(1) + "%", ix, topY + 128);
+      ctx.fillStyle = "#1D1D1F"; ctx.font = "300 64px " + Sans; ctx.fillText(billMain, ix, topY + 178);
+      ctx.fillStyle = "#6E6E73"; ctx.font = "400 17px " + Sans; ctx.fillText(billSub, ix, topY + 254);
+      div1 = topY + 302;
+    }} else {{
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#1D1D1F"; ctx.font = "300 62px " + Sans; ctx.fillText(tokMain, ix, topY + 34);
+      ctx.fillStyle = "#6E6E73"; ctx.font = "400 15.5px " + Sans;
+      ctx.fillText(DATA.total_tokens.toLocaleString("en-US") + " · Cache " + DATA.cache_hit_pct.toFixed(1) + "%", ix, topY + 110);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#1D1D1F"; ctx.font = "300 62px " + Sans; ctx.fillText(billMain, ir, topY + 34);
+      ctx.fillStyle = "#6E6E73"; ctx.font = "400 15.5px " + Sans; ctx.fillText(billSub, ir, topY + 110);
+      div1 = topY + 148;
+    }}
+    line(div1);
+
+    const cyTitle = div1 + 20;
+    ctx.textAlign = "left"; ctx.fillStyle = "#1D1D1F"; ctx.font = "600 17px " + Sans;
+    ctx.fillText(lang === "zh" ? "多厂商累计生长曲线" : "Cumulative Multi-Vendor Growth", ix, cyTitle);
+    const pY = cyTitle + 36, pH = port ? 280 : 152;
+    drawCurves(ctx, ix, pY, iw, pH, shares, false);
+
+    const div2 = pY + pH + 34;
+    line(div2);
+
+    const mTitle = div2 + 18;
+    ctx.textAlign = "left"; ctx.fillStyle = "#1D1D1F"; ctx.font = "600 17px " + Sans;
+    ctx.fillText(lang === "zh" ? "主力模型明细" : "Primary Models", ix, mTitle);
+    const rows = (DATA.models || []).slice(0, 3);
+    const rStart = mTitle + 34, rH = port ? 82 : 52;
+    rows.forEach((m, idx) => {{
+      const ry = rStart + idx * rH;
+      if (idx > 0) line(ry);
+      ctx.textAlign = "left"; ctx.fillStyle = "#1D1D1F"; ctx.font = "600 16.5px " + Mono;
+      ctx.fillText(m.model, ix, ry + 16);
+      ctx.textAlign = "right"; ctx.fillStyle = "#1D1D1F"; ctx.font = "500 16px " + Sans;
+      const mCny = "¥" + Math.round((m.usd || 0) * (DATA.usd_to_cny || 7.25)).toLocaleString("en-US");
+      const mUsd = "$" + Math.round(m.usd || 0).toLocaleString("en-US");
+      ctx.fillText(fmtEn(m.tokens || 0) + "  ·  " + (lang === "zh" ? (mCny + " / " + mUsd) : (mUsd + " / " + mCny)), ir, ry + 16);
+    }});
+    line(rStart + rows.length * rH);
+
+    const qS = port ? 116 : 86;
+    const qX = ir - qS, qY = H - pad - (port ? 44 : 30) - qS;
+    drawQR(ctx, qX, qY, qS, "#1D1D1F", "#FFFFFF", 1);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#1D1D1F"; ctx.font = "600 15.5px " + Sans;
+    ctx.fillText("SymHost", ix, qY + qS - 38);
+    ctx.fillStyle = "#86868B"; ctx.font = "400 14px " + Mono;
+    ctx.fillText("github.com/Mukicheung/SymHost", ix, qY + qS - 16);
   }}
 
   function toast(msg) {{
@@ -1529,11 +1624,13 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
     setTimeout(() => {{ el.style.display = "none"; }}, 2200);
   }}
 
-  document.getElementById("lang-btn").addEventListener("click", () => {{
-    lang = lang === "en" ? "zh" : "en"; render();
-  }});
-  document.getElementById("handle-input").addEventListener("input", e => {{
-    handle = e.target.value.trim().replace(/^@+/, "") || "local-builder"; render();
+  document.getElementById("lang-btn").addEventListener("click", () => {{ lang = lang === "zh" ? "en" : "zh"; render(); }});
+  document.querySelectorAll("[data-style]").forEach(btn => {{
+    btn.addEventListener("click", () => {{
+      styleMode = btn.dataset.style;
+      document.querySelectorAll("[data-style]").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    }});
   }});
   document.querySelectorAll("[data-ratio]").forEach(btn => {{
     btn.addEventListener("click", () => {{
@@ -1542,21 +1639,18 @@ def build_standalone_wrapped_html(summary: dict[str, Any]) -> str:
       render();
     }});
   }});
-  const unlock = () => {{ sealUnlocked = true; render(); window.open(REPO_URL, "_blank", "noopener"); }};
-  document.getElementById("seal-btn").addEventListener("click", unlock);
-  document.getElementById("star-btn").addEventListener("click", () => {{ sealUnlocked = true; render(); }});
   document.getElementById("save-btn").addEventListener("click", () => {{
     const a = document.createElement("a");
-    a.download = "symhost-2026-wrapped-" + ratio.replace(":", "x") + ".png";
+    a.download = "symhost-token-ledger-" + styleMode + "-" + ratio.replace(":", "x") + ".png";
     a.href = document.getElementById("card-canvas").toDataURL("image/png");
     a.click();
-    toast(lang === "zh" ? "2x 超清 PNG 已保存" : "2x Retina PNG saved");
+    toast(lang === "zh" ? "PNG 账单图已保存" : "PNG ledger saved");
   }});
   document.getElementById("copy-btn").addEventListener("click", () => {{
     const txt = lang === "zh"
-      ? "刚用 SymHost 盘了本机 2026 AI 算力账单：总吞吐 " + fmtTok(DATA.total_tokens) + " Tokens，官方 API 等效 $" + DATA.cost_usd.toFixed(2) + "（¥" + Math.round(DATA.cost_cny).toLocaleString() + "）！一行 Python 标准库命令 3 秒本地直跑：\\n" + REPO_URL
-      : "Audited my 2026 local AI tokens with SymHost: " + fmtTok(DATA.total_tokens) + " tokens ($" + DATA.cost_usd.toFixed(2) + " official API equiv, " + DATA.cache_hit_pct.toFixed(1) + "% cache hit). One-line zero-upload local CLI:\\n" + REPO_URL;
-    navigator.clipboard.writeText(txt).then(() => toast(lang === "zh" ? "晒单文案已复制" : "Share caption copied"));
+      ? "SymHost 本地 Token 算力账单\\n总吞吐：" + fmtZh(DATA.total_tokens) + " Tokens（缓存命中率 " + DATA.cache_hit_pct.toFixed(1) + "%）\\n官方 API 标价折算：¥" + Math.round(DATA.cost_cny).toLocaleString("en-US") + "（$" + DATA.cost_usd.toFixed(2) + "）\\n" + REPO_URL
+      : "SymHost Local Token Ledger\\nTotal Throughput: " + fmtEn(DATA.total_tokens) + " tokens (" + DATA.cache_hit_pct.toFixed(1) + "% cache hit)\\nOfficial API Equivalent: $" + DATA.cost_usd.toFixed(2) + " (¥" + Math.round(DATA.cost_cny).toLocaleString("en-US") + ")\\n" + REPO_URL;
+    navigator.clipboard.writeText(txt).then(() => toast(lang === "zh" ? "摘要已复制" : "Summary copied"));
   }});
 
   render();
@@ -1595,13 +1689,13 @@ def _open_in_default_browser(html_path: Path) -> None:
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="run.py",
-        description="SymHost Zero-Clone Local AI Token Audit & 2026 Wrapped Card Generator",
+        description="SymHost Zero-Clone Local AI Token Ledger & Report Generator",
     )
-    p.add_argument("--no-open", action="store_true", help="Do not automatically open the generated HTML card in browser")
-    p.add_argument("--demo", action="store_true", help="Force synthetic 90-day multi-vendor [DEMO] showcase")
+    p.add_argument("--no-open", action="store_true", help="Do not automatically open the generated HTML report in browser")
+    p.add_argument("--demo", action="store_true", help="Force synthetic 90-day multi-vendor [DEMO] dataset")
     p.add_argument("--standalone", action="store_true", help="Force built-in single-file scanner even inside SymHost repo")
     p.add_argument("--usd-to-cny", type=float, default=DEFAULT_USD_TO_CNY, help="USD to CNY exchange rate (default: 7.25)")
-    p.add_argument("--out", type=str, default=None, help="Custom output path for the self-contained HTML card")
+    p.add_argument("--out", type=str, default=None, help="Custom output path for the self-contained HTML report")
     p.add_argument("--json", action="store_true", help="Emit JSON summary to stdout instead of ANSI table")
     return p
 
@@ -1621,7 +1715,7 @@ def main(argv: list[str] | None = None) -> int:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(build_standalone_wrapped_html(summary), encoding="utf-8")
     except OSError as exc:
-        sys.stderr.write(f"[SymHost] Warning: could not write HTML card to {out_path}: {exc}\n")
+        sys.stderr.write(f"[SymHost] Warning: could not write HTML report to {out_path}: {exc}\n")
 
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
