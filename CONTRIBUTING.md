@@ -19,7 +19,7 @@ SymHost is designed to start in seconds on a clean machine without brittle depen
    - Never add telemetry, cloud analytics, hardcoded personal hostnames/IPs, or outbound uploads of user transcripts.
    - Redact local filesystem paths by default when rendering shareable ledger cards or receipts.
 3. **Loose Coupling**
-   - Each of the four directories (`ai-token-ledger`, `palimpsest`, `agy-suite`, `ai-town`) must remain runnable standalone as well as via the top-level `run.py` / `quickstart.sh`.
+   - Each of the four directories (`ai-town`, `agy-suite`, `palimpsest`, `ai-token-ledger`) must remain runnable standalone as well as via `./quickstart.sh` / `.\quickstart.ps1`.
 
 ## Development & Verification Checklist
 

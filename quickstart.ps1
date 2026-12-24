@@ -21,9 +21,9 @@ $IsZh = ($UiLang -eq "zh")
 
 Write-Host "=========================================================="
 if ($IsZh) {
-    Write-Host "  SymHost · 个人 AI 系统快速体验与启动向导 (Windows)"
+    Write-Host "  SymHost · 全终端个人 AI 算力系统启动向导 (Windows)"
 } else {
-    Write-Host "  SymHost · Personal AI Stack Quickstart Wizard (Windows)"
+    Write-Host "  SymHost · Personal AI Compute System Quickstart (Windows)"
 }
 Write-Host "=========================================================="
 
@@ -51,12 +51,11 @@ if ($IsZh) {
     Write-Host ("  - Python : " + $(if ($PythonCmd) { $PythonCmd } else { "未检测到 Python 3.9+ (可从 python.org 安装)" }))
     Write-Host ("  - Node.js: " + $(if ($NodeCmd) { $NodeCmd } else { "未检测到 Node.js 18+ (可从 nodejs.org 安装)" }))
     Write-Host ""
-    Write-Host "请选择要立即体验或启动的模块："
-    Write-Host "  [1] Token 账单与算力曲线看板 (零依赖 · 空机自动启用示例演示数据)"
-    Write-Host "  [2] 留白记忆检索库 chat-recall (零依赖 · 无侵入本地会话索引与统计)"
-    Write-Host "  [3] AGY Web 三栏网页工作台 (:8889 · 支持三套主题与手机全屏 PWA)"
-    Write-Host "  [4] SymHost Cockpit 桌面日光总控台 (:8880)"
-    Write-Host "  [5] 终端打印本机全平台 AI Token 累计账单摘要 (空机自动展示示例账单)"
+    Write-Host "请选择要启动的模块："
+    Write-Host "  [1] SymHost Cockpit 桌面多机总控台 + 同步网关 (:8880 + :8886 本机免密直进)"
+    Write-Host "  [2] AGY Web 三栏并发工作台 (:8889 · 桌面/移动全屏 PWA 与三套主题)"
+    Write-Host "  [3] chat-recall 本地跨工具毫秒记忆库 (零依赖 SQLite FTS5 会话同步与检索)"
+    Write-Host "  [4] 本地算力用量统计看板 (:8795 · 空机自动启用示例数据)"
     Write-Host "  [0] 退出"
 } else {
     Write-Host "Environment Check:"
@@ -64,17 +63,16 @@ if ($IsZh) {
     Write-Host ("  - Node.js: " + $(if ($NodeCmd) { $NodeCmd } else { "Node.js 18+ not found (install from nodejs.org)" }))
     Write-Host ""
     Write-Host "Select a module to launch:"
-    Write-Host "  [1] AI Token Ledger Web Dashboard (Zero-dep · Auto-loads demo data on clean machines)"
-    Write-Host "  [2] Palimpsest chat-recall Memory Index (Zero-dep · Non-intrusive local index & stats)"
-    Write-Host "  [3] AGY Web 3-Column Workspace (:8889 · Desktop/Mobile PWA & 3 Theme Presets)"
-    Write-Host "  [4] SymHost Cockpit Desktop Console (:8880)"
-    Write-Host "  [5] Print CLI Token Usage Summary (Auto-loads demo summary on clean machines)"
+    Write-Host "  [1] SymHost Cockpit Fleet Console + Sync Gateway (:8880 + :8886 · Passwordless on localhost)"
+    Write-Host "  [2] AGY Web 3-Pane Concurrent Workbench (:8889 · Desktop/Mobile PWA & 3 Themes)"
+    Write-Host "  [3] chat-recall Local Cross-Agent Memory (Zero-dep SQLite FTS5 sync & search)"
+    Write-Host "  [4] Local Compute Throughput Ledger (:8795 · Auto-loads demo data on clean machines)"
     Write-Host "  [0] Exit"
 }
 Write-Host ""
 
 if ([string]::IsNullOrWhiteSpace($Choice)) {
-    $PromptText = if ($IsZh) { "请输入数字 [1-5, 默认 1]" } else { "Enter choice [1-5, default 1]" }
+    $PromptText = if ($IsZh) { "请输入数字 [1-4, 默认 1]" } else { "Enter choice [1-4, default 1]" }
     $Choice = Read-Host $PromptText
     if ([string]::IsNullOrWhiteSpace($Choice)) { $Choice = "1" }
 }
@@ -98,23 +96,48 @@ function Test-HasLocalTokens {
 switch ($Choice) {
     "1" {
         if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
-        $Port = if ($env:TOKEN_LEDGER_PORT) { $env:TOKEN_LEDGER_PORT } else { "8795" }
-        $HasTokens = Test-HasLocalTokens -Py $PythonCmd
-        if (-not $HasTokens) {
-            if ($IsZh) { Write-Host "[提示] 本机尚未检出历史 AI 会话日志，已自动启用 --demo 示例数据。" }
-            else { Write-Host "[Info] No local AI session logs detected yet — enabling --demo sample data." }
-        }
-        if ($IsZh) { Write-Host "正在启动 AI Token 账单看板 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)" }
-        else { Write-Host "Starting AI Token Ledger Web Dashboard -> http://127.0.0.1:$Port (Press Ctrl+C to stop)" }
-        if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$Port" | Out-Null }
-        $LedgerScript = Join-Path $RootDir "ai-token-ledger\token_ledger.py"
-        if ($HasTokens) {
-            & $PythonCmd $LedgerScript web --port $Port
+        if (-not $NodeCmd) { throw $(if ($IsZh) { "需要安装 Node.js 20+" } else { "Node.js 20+ is required." }) }
+        $TownPort = if ($env:TOWN_PORT) { $env:TOWN_PORT } else { "8880" }
+        $GatePort = if ($env:PORT) { $env:PORT } else { "8886" }
+        if ($IsZh) {
+            Write-Host "正在启动 SymHost Cockpit 桌面总控台 (:$TownPort) 与同步网关 (:$GatePort) (按 Ctrl+C 停止)..."
+            Write-Host "  - 同步网关: http://127.0.0.1:$GatePort"
+            Write-Host "  - 桌面总控: http://127.0.0.1:$TownPort"
         } else {
-            & $PythonCmd $LedgerScript web --port $Port --demo
+            Write-Host "Starting SymHost Cockpit Console (:$TownPort) & Sync Gateway (:$GatePort) (Press Ctrl+C to stop)..."
+            Write-Host "  - Sync Gateway : http://127.0.0.1:$GatePort"
+            Write-Host "  - Fleet Console: http://127.0.0.1:$TownPort"
+        }
+        $ConsoleScript = Join-Path $RootDir "ai-town\web-console\server.py"
+        $ConsoleProc = Start-Process -FilePath $PythonCmd -ArgumentList @($ConsoleScript, $TownPort) -WorkingDirectory (Join-Path $RootDir "ai-town\web-console") -NoNewWindow -PassThru
+        Push-Location (Join-Path $RootDir "ai-town\gateway")
+        try {
+            if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$GatePort" | Out-Null }
+            & $NodeCmd ".\gate.mjs"
+        } finally {
+            Pop-Location
+            if ($ConsoleProc -and -not $ConsoleProc.HasExited) {
+                Stop-Process -Id $ConsoleProc.Id -Force -ErrorAction SilentlyContinue
+            }
         }
     }
     "2" {
+        if (-not $NodeCmd) { throw $(if ($IsZh) { "需要安装 Node.js 18+" } else { "Node.js 18+ is required." }) }
+        Push-Location (Join-Path $RootDir "agy-suite\agy-web")
+        try {
+            if (Test-Path ".\ops.mjs") {
+                if (-not (Test-Path ".\.env")) { & $NodeCmd ".\ops.mjs" setup --non-interactive }
+            }
+            $Port = if ($env:AGY_PORT) { $env:AGY_PORT } else { "8889" }
+            if ($IsZh) { Write-Host "正在启动 AGY Web 三栏并发工作台 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)" }
+            else { Write-Host "Starting AGY Web 3-Pane Workbench -> http://127.0.0.1:$Port (Press Ctrl+C to stop)" }
+            if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$Port" | Out-Null }
+            & $NodeCmd ".\server.js"
+        } finally {
+            Pop-Location
+        }
+    }
+    "3" {
         if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
         if ($IsZh) { Write-Host "正在执行无侵入本地会话索引与统计（不会改写全局 Agent 提示词文件）..." }
         else { Write-Host "Running non-intrusive local session index & stats (no global prompt files modified)..." }
@@ -133,38 +156,22 @@ switch ($Choice) {
         if ($IsZh) { Write-Host "已完成！现在可直接运行: `"$PythonCmd`" `"$RecallPy`" search `"关键词`"" }
         else { Write-Host "Done! Search anytime with: `"$PythonCmd`" `"$RecallPy`" search `"keyword`"" }
     }
-    "3" {
-        if (-not $NodeCmd) { throw $(if ($IsZh) { "需要安装 Node.js 18+" } else { "Node.js 18+ is required." }) }
-        Push-Location (Join-Path $RootDir "agy-suite\agy-web")
-        try {
-            if (Test-Path ".\ops.mjs") {
-                if (-not (Test-Path ".\.env")) { & $NodeCmd ".\ops.mjs" init }
-            }
-            $Port = if ($env:AGY_PORT) { $env:AGY_PORT } else { "8889" }
-            if ($IsZh) { Write-Host "正在启动 AGY Web 三栏网页工作台 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)" }
-            else { Write-Host "Starting AGY Web 3-Column Workspace -> http://127.0.0.1:$Port (Press Ctrl+C to stop)" }
-            if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$Port" | Out-Null }
-            & $NodeCmd ".\server.js"
-        } finally {
-            Pop-Location
-        }
-    }
     "4" {
         if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
-        if ($IsZh) { Write-Host "正在启动 SymHost Cockpit 桌面总控台 -> http://127.0.0.1:8880 (按 Ctrl+C 停止)" }
-        else { Write-Host "Starting SymHost Cockpit Desktop Console -> http://127.0.0.1:8880 (Press Ctrl+C to stop)" }
-        if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:8880" | Out-Null }
-        & $PythonCmd (Join-Path $RootDir "ai-town\web-console\server.py") 8880
-    }
-    "5" {
-        if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
+        $Port = if ($env:TOKEN_LEDGER_PORT) { $env:TOKEN_LEDGER_PORT } else { "8795" }
+        $HasTokens = Test-HasLocalTokens -Py $PythonCmd
+        if (-not $HasTokens) {
+            if ($IsZh) { Write-Host "[提示] 本机尚未检出历史 AI 会话日志，已自动启用 --demo 示例数据。" }
+            else { Write-Host "[Info] No local AI session logs detected yet — enabling --demo sample data." }
+        }
+        if ($IsZh) { Write-Host "正在启动本地算力用量统计看板 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)" }
+        else { Write-Host "Starting Local Compute Throughput Ledger -> http://127.0.0.1:$Port (Press Ctrl+C to stop)" }
+        if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$Port" | Out-Null }
         $LedgerScript = Join-Path $RootDir "ai-token-ledger\token_ledger.py"
-        if (-not (Test-HasLocalTokens -Py $PythonCmd)) {
-            if ($IsZh) { Write-Host "[提示] 本机尚未检出历史 AI 会话日志，以下展示内置示例账单 (--demo)：" }
-            else { Write-Host "[Info] No local AI session logs detected yet — displaying built-in sample ledger (--demo):" }
-            & $PythonCmd $LedgerScript summary --period all --demo
+        if ($HasTokens) {
+            & $PythonCmd $LedgerScript web --port $Port
         } else {
-            & $PythonCmd $LedgerScript summary --period all
+            & $PythonCmd $LedgerScript web --port $Port --demo
         }
     }
     "0" { exit 0 }

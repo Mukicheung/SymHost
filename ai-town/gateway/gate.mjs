@@ -20,6 +20,7 @@ const CONF_DIR = process.env.GATE_CONF_DIR || path.join(HOME, '.config/aitown-ga
 const TOKENS_FILE = path.join(CONF_DIR, 'tokens.json');
 const JOBS_FILE = path.join(CONF_DIR, 'claude-jobs.json');
 const ACCOUNTS_FILE = path.join(CONF_DIR, 'accounts.json');
+const DISPATCH_QUEUE_FILE = path.join(CONF_DIR, 'dispatch-queue.json');
 const AUDIT_FILE = path.join(CONF_DIR, 'audit.log');
 const USAGE_FILE = path.join(CONF_DIR, 'usage.json');
 const FALLBACK_USAGE_FILE = path.join(DIR, 'data', 'usage.json');
@@ -4249,7 +4250,7 @@ function handleTownFallback(req, res, p) {
   if (p === '/api/capabilities') return sendJson(res, 200, { cards: [], generated: nowSec });
   if (p === '/api/tickets') return sendJson(res, 200, { tickets: [], stages: ['刚收到', '执行中', '没做成', '完成', '搁置'], categories: ['通用协作'], generated: nowSec });
   if (p === '/api/schedule') return sendJson(res, 200, { items: [], patrols: [], sleep: { status: '未配置外部健康数据源' }, generated: nowSec });
-  if (p.startsWith('/api/hub/')) return sendJson(res, 200, { paused: false, hub_state: 'standalone', running: [], jobs: [], machines: [] });
+  if (p.startsWith('/api/hub/')) return sendJson(res, 200, buildBuiltinDispatchState(null));
   if (p === '/version') return sendJson(res, 200, { v: 1 });
   if (p === '/' || p === '/index.html') {
     ensureManagedWebConsole().catch(() => {});
@@ -4259,7 +4260,53 @@ function handleTownFallback(req, res, p) {
   return sendJson(res, 404, { error: '未找到请求的资源' });
 }
 
-// ---------- 本地账号与节点开关持久化（:8805 未启动时的 standalone 本地闭环） ----------
+// ---------- 本地账号、节点开关与内置轻量派活队列（:8805 未启动时自动接管，启动后优先代理外部 :8805） ----------
+const HIGH_RISK_DISPATCH_KINDS = new Set(['publish', 'delete', 'spend', 'live_service', 'high_risk']);
+const DEFAULT_DISPATCH_KINDS = [
+  { id: 'general', name: '通用任务', risk: 'auto', resource: 'local', note: '常规本地队列流转与自定义执行钩子', available: true, enabled: true },
+  { id: 'research', name: '调研与报告', risk: 'auto', resource: 'local', note: '资料整理、架构分析与总结报告', available: true, enabled: true },
+  { id: 'bug_hunt', name: '代码巡检', risk: 'auto', resource: 'local', note: '静态检查、缺陷排查与回归验证', available: true, enabled: true },
+  { id: 'memory_review', name: '文档与索引整理', risk: 'auto', resource: 'local', note: '梳理工程文档与知识库索引', available: true, enabled: true },
+  { id: 'publish', name: '公开发布', risk: 'approval', resource: 'local', note: '仅准备发布方案，需人工批准', available: true, enabled: true },
+  { id: 'live_service', name: '变更在线服务', risk: 'approval', resource: 'local', note: '输出变更与回滚步骤，需人工批准', available: true, enabled: true },
+  { id: 'delete', name: '清理与删除', risk: 'approval', resource: 'local', note: '仅列出待清理清单，绝不自动盲删', available: true, enabled: true },
+  { id: 'spend', name: '预算与采购', risk: 'approval', resource: 'local', note: '仅核算清单与金额，绝不自动扣款', available: true, enabled: true },
+];
+const activeBuiltinRuns = new Map();
+
+function localTodayDateStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function loadConfiguredHostsForDispatch() {
+  const candidates = [
+    process.env.AITOWN_HOSTS_CONFIG ? path.resolve(process.env.AITOWN_HOSTS_CONFIG) : '',
+    path.resolve(DIR, '..', 'config', 'hosts.json'),
+    path.resolve(DIR, '..', 'web-console', 'hosts.json'),
+  ].filter(Boolean);
+  for (const fp of candidates) {
+    const cfg = readJson(fp, null);
+    if (cfg && typeof cfg === 'object' && Array.isArray(cfg.hosts) && cfg.hosts.length > 0) {
+      const list = cfg.hosts
+        .filter((h) => h && typeof h === 'object' && h.id)
+        .map((h) => ({
+          id: String(h.id),
+          name: String(h.name || h.id),
+          note: String(h.shortRole || h.spec || h.role || (h.local ? '本机工作站' : '集群节点')),
+          enabled: true,
+          connected: true,
+          online: true,
+        }));
+      if (list.length > 0) return list;
+    }
+  }
+  return null;
+}
+
 function loadLocalAccountsState() {
   const hostName = os.hostname().split('.')[0] || '本机';
   const saved = readJson(ACCOUNTS_FILE, null);
@@ -4267,15 +4314,502 @@ function loadLocalAccountsState() {
   const accounts = Array.isArray(base.accounts) && base.accounts.length ? base.accounts : [
     { id: 'primary', label: '主力订阅账号', plan: '订阅配额', enabled: true, current: true },
   ];
-  const machines = Array.isArray(base.machines) && base.machines.length ? base.machines : [
-    { id: 'local', name: hostName, note: '本机工作站', enabled: true, connected: true, online: true },
-  ];
-  const kinds = Array.isArray(base.kinds) ? base.kinds : [];
+
+  const savedMachines = Array.isArray(base.machines) ? base.machines : [];
+  const savedMachineMap = new Map(savedMachines.filter((m) => m && m.id).map((m) => [String(m.id), m]));
+  const cfgHosts = loadConfiguredHostsForDispatch();
+  let machines;
+  if (cfgHosts && cfgHosts.length > 0) {
+    const seen = new Set();
+    machines = cfgHosts.map((m) => {
+      seen.add(m.id);
+      const prev = savedMachineMap.get(m.id);
+      return prev ? { ...m, ...prev, id: m.id, name: prev.name || m.name, note: prev.note || m.note, enabled: Boolean(prev.enabled) } : m;
+    });
+    for (const prev of savedMachines) {
+      if (prev && prev.id && !seen.has(String(prev.id))) {
+        machines.push({ connected: true, online: true, enabled: true, ...prev, id: String(prev.id) });
+      }
+    }
+  } else if (savedMachines.length > 0) {
+    machines = savedMachines;
+  } else {
+    machines = [{ id: 'local', name: hostName, note: '本机工作站', enabled: true, connected: true, online: true }];
+  }
+
+  const savedKinds = Array.isArray(base.kinds) ? base.kinds : [];
+  const savedKindMap = new Map(savedKinds.filter((k) => k && k.id).map((k) => [String(k.id), k]));
+  const seenKinds = new Set();
+  const kinds = DEFAULT_DISPATCH_KINDS.map((k) => {
+    seenKinds.add(k.id);
+    const prev = savedKindMap.get(k.id);
+    return prev ? { ...k, ...prev, id: k.id, risk: k.risk, enabled: prev.enabled !== undefined ? Boolean(prev.enabled) : k.enabled } : { ...k };
+  });
+  for (const prev of savedKinds) {
+    if (prev && prev.id && !seenKinds.has(String(prev.id))) {
+      kinds.push({ available: true, enabled: true, risk: 'auto', resource: 'local', note: '', ...prev, id: String(prev.id) });
+    }
+  }
+
   return { paused: Boolean(base.paused), accounts, machines, kinds };
 }
 
 function saveLocalAccountsState(st) {
   try { writeJson(ACCOUNTS_FILE, st); } catch {}
+}
+
+function loadDispatchQueueState() {
+  const todayStr = localTodayDateStr();
+  const raw = readJson(DISPATCH_QUEUE_FILE, null);
+  const base = (raw && typeof raw === 'object') ? raw : {};
+  const nextId = Number.isInteger(base.next_id) && base.next_id >= 1 ? base.next_id : 1;
+  const jobs = Array.isArray(base.jobs) ? base.jobs : [];
+  const running = Array.isArray(base.running) ? base.running : [];
+  const reports = (base.reports && typeof base.reports === 'object' && !Array.isArray(base.reports)) ? base.reports : {};
+  const rawToday = (base.today && typeof base.today === 'object') ? base.today : {};
+  const today = rawToday.date === todayStr
+    ? {
+        date: todayStr,
+        dispatched: Number(rawToday.dispatched || 0),
+        done: Number(rawToday.done || 0),
+        cost: Number(rawToday.cost || 0),
+      }
+    : { date: todayStr, dispatched: 0, done: 0, cost: 0 };
+  return { next_id: nextId, jobs, running, reports, today };
+}
+
+function saveDispatchQueueState(q) {
+  try {
+    const entries = Object.entries(q.reports || {});
+    if (entries.length > 120) {
+      entries.sort((a, b) => String(b[1]?.finished_at || b[1]?.started_at || '').localeCompare(String(a[1]?.finished_at || a[1]?.started_at || '')));
+      q.reports = Object.fromEntries(entries.slice(0, 100));
+    }
+    writeJson(DISPATCH_QUEUE_FILE, q);
+  } catch (e) {
+    log('[dispatch] 写入内置调度队列状态失败:', e.message);
+  }
+}
+
+function listRecentDispatchReports(reportsMap, limit = 20) {
+  return Object.values(reportsMap || {})
+    .filter((r) => r && typeof r === 'object' && r.run_id)
+    .sort((a, b) => String(b.finished_at || b.started_at || '').localeCompare(String(a.finished_at || a.started_at || '')))
+    .slice(0, limit)
+    .map((r) => ({
+      run_id: String(r.run_id),
+      title: String(r.title || ''),
+      kind: String(r.kind || 'general'),
+      kind_name: String(r.kind_name || r.kind || '通用任务'),
+      machine: String(r.machine || 'local'),
+      machine_name: String(r.machine_name || r.machine || '本机'),
+      status: String(r.status || 'done'),
+      finished_at: r.finished_at || r.started_at || new Date().toISOString(),
+      duration_s: Number(r.duration_s || 0),
+      cost_usd: Number(r.cost_usd || 0),
+      error: r.error || null,
+    }));
+}
+
+function buildBuiltinDispatchPublicStatus() {
+  const locSt = loadLocalAccountsState();
+  const q = loadDispatchQueueState();
+  const queuedCnt = q.jobs.filter((j) => j.status === 'queued').length;
+  const apprCnt = q.jobs.filter((j) => j.status === 'awaiting_approval').length;
+  const hubState = locSt.paused ? 'paused' : 'running';
+  const headline = locSt.paused
+    ? '内置派活队列已暂停'
+    : (q.running.length > 0 ? `正在执行 ${q.running.length} 项任务` : (queuedCnt > 0 ? `${queuedCnt} 项任务排队待派发` : '内置派活队列就绪'));
+  return {
+    version: 1,
+    updated_at: new Date().toISOString(),
+    paused: locSt.paused,
+    hub_state: hubState,
+    hub_mode: 'built_in',
+    headline,
+    machines: locSt.machines,
+    accounts: locSt.accounts,
+    running: q.running,
+    queue: { queued: queuedCnt, awaiting_approval: apprCnt },
+    today: { dispatched: q.today.dispatched, done: q.today.done, cost: q.today.cost },
+  };
+}
+
+function buildBuiltinDispatchState(liveQ) {
+  const locSt = loadLocalAccountsState();
+  const q = loadDispatchQueueState();
+  const hubState = locSt.paused ? 'paused' : 'running';
+  const queuedCnt = q.jobs.filter((j) => j.status === 'queued').length;
+  const apprCnt = q.jobs.filter((j) => j.status === 'awaiting_approval').length;
+  let headline;
+  if (locSt.paused) {
+    headline = '内置派活队列已暂停';
+  } else if (q.running.length > 0) {
+    headline = `内置队列正在执行 ${q.running.length} 项任务`;
+  } else if (apprCnt > 0) {
+    headline = `${apprCnt} 项高风险任务等待人工批准`;
+  } else if (queuedCnt > 0) {
+    headline = `${queuedCnt} 项任务在内置队列中待派发`;
+  } else {
+    headline = liveQ ? '本机订阅配额实时直连中 · 内置派活队列就绪' : '内置派活队列就绪（监听 :' + HUB + ' 可无缝切换外部跨机调度器）';
+  }
+  return {
+    paused: locSt.paused,
+    hub_state: hubState,
+    hub_mode: 'built_in',
+    headline,
+    alert: null,
+    limits: { near: 85, bad: 97 },
+    today: { date: q.today.date, dispatched: q.today.dispatched, done: q.today.done, cost: q.today.cost },
+    pacing: { target: 90, text: locSt.paused ? '当前已暂停自动派发' : '内置轻量持久化队列运行中' },
+    jobs: q.jobs,
+    running: q.running.map((r) => ({ ...r, id: r.id || r.run_id, run_id: r.run_id || r.id })),
+    reports: listRecentDispatchReports(q.reports, 20),
+    accounts: locSt.accounts,
+    machines: locSt.machines,
+    kinds: locSt.kinds,
+    usage: {
+      target: 90,
+      accounts: locSt.accounts,
+      tokens: { generated_at: new Date().toISOString(), days: [] },
+    },
+  };
+}
+
+function dispatchBuiltinJobById(rawId) {
+  const locSt = loadLocalAccountsState();
+  const q = loadDispatchQueueState();
+  const idx = q.jobs.findIndex((j) => String(j.id) === String(rawId));
+  if (idx < 0) return { status: 404, data: { ok: false, error: '未找到该排队任务' } };
+  const job = q.jobs[idx];
+  if ((job.risk === 'approval' || job.status === 'awaiting_approval') && !job.approved) {
+    return { status: 400, data: { ok: false, error: '该高风险任务尚未批准，请先调用 approve 确认' } };
+  }
+
+  q.jobs.splice(idx, 1);
+  const runId = `run-${job.id}-${Date.now().toString(36)}`;
+  const nowIso = new Date().toISOString();
+  const targetMachine = (locSt.machines || []).find((m) => String(m.id) === String(job.target))
+    || (locSt.machines || [])[0]
+    || { id: 'local', name: os.hostname().split('.')[0] || '本机' };
+  q.today.dispatched = Number(q.today.dispatched || 0) + 1;
+
+  const runnerCmd = String(process.env.DISPATCH_RUNNER_CMD || CONF.dispatch_runner_cmd || '').trim();
+  // 安全铁律：高风险任务或未显式配置 DISPATCH_RUNNER_CMD 时，仅做安全的本地状态流转与回执记录，绝不盲跑高危 Shell
+  if (!runnerCmd || job.risk === 'approval') {
+    q.today.done = Number(q.today.done || 0) + 1;
+    const modeDesc = job.risk === 'approval'
+      ? '高风险审批保护模式（仅记录批准状态与准备回执，不自动执行高危 Shell）'
+      : `内置安全队列回执模式（可通过 DISPATCH_RUNNER_CMD 或接入 :${HUB} 外部调度器扩展自定义执行器）`;
+    const reportText = [
+      `# 调度执行回执 · ${job.title}`,
+      '',
+      `- 运行编号：\`${runId}\``,
+      `- 任务编号：\`${job.id}\``,
+      `- 任务类型：${job.kind_name || job.kind} (\`${job.kind}\`)`,
+      `- 目标节点：${targetMachine.name} (\`${targetMachine.id}\`)`,
+      `- 创建时间：${job.created_at}`,
+      job.approved_at ? `- 批准时间：${job.approved_at}` : '',
+      `- 完成时间：${nowIso}`,
+      `- 执行模式：${modeDesc}`,
+      '',
+      '## 任务说明',
+      '',
+      job.prompt ? String(job.prompt) : '（无附加提示词）',
+    ].filter(Boolean).join('\n');
+
+    q.reports[runId] = {
+      run_id: runId,
+      job_id: job.id,
+      title: job.title,
+      kind: job.kind,
+      kind_name: job.kind_name || job.kind,
+      machine: targetMachine.id,
+      machine_name: targetMachine.name,
+      status: 'done',
+      started_at: nowIso,
+      finished_at: nowIso,
+      duration_s: 0.1,
+      cost_usd: 0,
+      error: null,
+      text: reportText,
+      images: [],
+    };
+    saveDispatchQueueState(q);
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        id: job.id,
+        run_id: runId,
+        status: 'done',
+        message: job.risk === 'approval' ? '已记录高风险任务批准回执' : '已由内置队列派发并生成回执报告',
+      },
+    };
+  }
+
+  const startMs = Date.now();
+  const runEntry = {
+    id: runId,
+    run_id: runId,
+    job_id: job.id,
+    title: job.title,
+    kind: job.kind,
+    kind_name: job.kind_name || job.kind,
+    machine: targetMachine.id,
+    machine_name: targetMachine.name,
+    account: locSt.accounts[0]?.label || '主力订阅账号',
+    account_label: locSt.accounts[0]?.label || '主力订阅账号',
+    status: 'running',
+    started_at: nowIso,
+  };
+  q.running.unshift(runEntry);
+  q.reports[runId] = {
+    run_id: runId,
+    job_id: job.id,
+    title: job.title,
+    kind: job.kind,
+    kind_name: job.kind_name || job.kind,
+    machine: targetMachine.id,
+    machine_name: targetMachine.name,
+    status: 'running',
+    started_at: nowIso,
+    finished_at: null,
+    duration_s: 0,
+    cost_usd: 0,
+    error: null,
+    text: `# 任务运行中 · ${job.title}\n\n正在通过自定义 \`DISPATCH_RUNNER_CMD\` 执行（运行编号 \`${runId}\`）…`,
+    images: [],
+  };
+  saveDispatchQueueState(q);
+
+  try {
+    const child = spawn('/bin/sh', ['-c', runnerCmd], {
+      cwd: fs.existsSync(PROJECTS_DIR) ? PROJECTS_DIR : HOME,
+      env: {
+        ...process.env,
+        SYMHOST_JOB_ID: String(job.id),
+        SYMHOST_RUN_ID: runId,
+        SYMHOST_JOB_TITLE: String(job.title || ''),
+        SYMHOST_JOB_KIND: String(job.kind || 'general'),
+        SYMHOST_JOB_TARGET: String(job.target || 'local'),
+      },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    activeBuiltinRuns.set(runId, child);
+    try {
+      child.stdin.write(JSON.stringify({ id: job.id, run_id: runId, title: job.title, kind: job.kind, prompt: job.prompt, target: job.target }));
+      child.stdin.end();
+    } catch {}
+    let outBuf = '';
+    const appendChunk = (chunk) => {
+      if (outBuf.length < 65536) outBuf += chunk.toString('utf8').slice(0, 65536 - outBuf.length);
+    };
+    child.stdout?.on('data', appendChunk);
+    child.stderr?.on('data', appendChunk);
+    child.on('close', (code, sig) => {
+      activeBuiltinRuns.delete(runId);
+      const qEnd = loadDispatchQueueState();
+      const rIdx = qEnd.running.findIndex((r) => String(r.run_id || r.id) === runId);
+      if (rIdx >= 0) qEnd.running.splice(rIdx, 1);
+      if (qEnd.reports[runId]?.status === 'stopped') {
+        saveDispatchQueueState(qEnd);
+        return;
+      }
+      const dur = Math.max(0.1, Math.round(((Date.now() - startMs) / 1000) * 10) / 10);
+      const ok = code === 0;
+      if (ok) qEnd.today.done = Number(qEnd.today.done || 0) + 1;
+      const cleanOut = redact(outBuf.trim() || (ok ? '（执行完毕，无标准输出）' : `（进程退出码 ${code ?? sig ?? 'unknown'}）`));
+      qEnd.reports[runId] = {
+        ...(qEnd.reports[runId] || {}),
+        run_id: runId,
+        job_id: job.id,
+        title: job.title,
+        kind: job.kind,
+        kind_name: job.kind_name || job.kind,
+        machine: targetMachine.id,
+        machine_name: targetMachine.name,
+        status: ok ? 'done' : 'failed',
+        started_at: nowIso,
+        finished_at: new Date().toISOString(),
+        duration_s: dur,
+        cost_usd: 0,
+        error: ok ? null : `执行器退出码 ${code ?? sig ?? 1}`,
+        text: `# 调度执行报告 · ${job.title}\n\n- 运行编号：\`${runId}\`\n- 目标节点：${targetMachine.name}\n- 用时：${dur}s\n\n## 输出日志\n\n\`\`\`text\n${cleanOut}\n\`\`\``,
+        images: [],
+      };
+      saveDispatchQueueState(qEnd);
+    });
+  } catch (e) {
+    activeBuiltinRuns.delete(runId);
+    const qErr = loadDispatchQueueState();
+    qErr.running = qErr.running.filter((r) => String(r.run_id || r.id) !== runId);
+    qErr.reports[runId] = {
+      ...(qErr.reports[runId] || {}),
+      status: 'failed',
+      finished_at: new Date().toISOString(),
+      duration_s: 0.1,
+      error: e.message,
+      text: `# 调度启动失败 · ${job.title}\n\n错误信息：${redact(e.message)}`,
+    };
+    saveDispatchQueueState(qErr);
+  }
+
+  return {
+    status: 200,
+    data: { ok: true, id: job.id, run_id: runId, status: 'running', message: '已交由自定义执行器后台运行' },
+  };
+}
+
+function enqueueBuiltinDispatchJob(b) {
+  const locSt = loadLocalAccountsState();
+  const q = loadDispatchQueueState();
+  const kindId = String(b.kind || 'general').trim() || 'general';
+  const kindObj = locSt.kinds.find((k) => String(k.id) === kindId);
+  const isHighRisk = Boolean(
+    b.require_approval === true
+    || b.risk === 'approval'
+    || kindObj?.risk === 'approval'
+    || HIGH_RISK_DISPATCH_KINDS.has(kindId)
+  );
+  const risk = isHighRisk ? 'approval' : 'auto';
+  const isAuto = !isHighRisk;
+  const rawTitle = String(b.title || '').trim();
+  const rawPrompt = String(b.prompt || '');
+  const id = q.next_id++;
+  const title = rawTitle || (rawPrompt.trim() ? cut(rawPrompt.trim(), 48) : `派活任务 #${id}`);
+  const target = String(b.target || 'local').trim() || 'local';
+  const createdAt = new Date().toISOString();
+  const job = {
+    id,
+    title,
+    kind: kindId,
+    kind_name: kindObj?.name || kindId,
+    risk,
+    prompt: rawPrompt,
+    target,
+    status: isAuto ? 'queued' : 'awaiting_approval',
+    approved: false,
+    run_id: null,
+    created_at: createdAt,
+  };
+  q.jobs.push(job);
+  saveDispatchQueueState(q);
+
+  if (b.dispatch_now === true) {
+    if (isAuto) {
+      const dr = dispatchBuiltinJobById(id);
+      const ok = dr.status === 200;
+      return {
+        status: 200,
+        data: {
+          ok: true,
+          id,
+          status: dr.data?.status || job.status,
+          dispatched: ok,
+          run_id: dr.data?.run_id || null,
+          message: ok ? `已入队并派出（${dr.data?.run_id}）` : `已入队，但暂未派出：${dr.data?.error || dr.status}`,
+        },
+      };
+    }
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        id,
+        status: 'awaiting_approval',
+        dispatched: false,
+        run_id: null,
+        message: '已加入待审批队列（这类高风险任务需你批准后才可派发）',
+      },
+    };
+  }
+
+  return {
+    status: 200,
+    data: {
+      ok: true,
+      id,
+      status: job.status,
+      dispatched: false,
+      run_id: null,
+      message: isAuto ? '已加入内置派活队列' : '已加入待审批队列，等待人工确认',
+    },
+  };
+}
+
+function mutateBuiltinDispatchJob(rawId, action) {
+  const q = loadDispatchQueueState();
+  const idx = q.jobs.findIndex((j) => String(j.id) === String(rawId));
+  if (idx < 0) return { status: 404, data: { ok: false, error: '未找到该队列任务' } };
+  const job = q.jobs[idx];
+  if (action === 'approve') {
+    job.approved = true;
+    job.approved_at = new Date().toISOString();
+    if (job.status === 'awaiting_approval') job.status = 'queued';
+    saveDispatchQueueState(q);
+    return {
+      status: 200,
+      data: { ok: true, id: job.id, status: job.status, approved: true, message: '已记录批准状态（安全模式不盲跑高危命令，可按需派发回执）' },
+    };
+  }
+  if (action === 'reject') {
+    q.jobs.splice(idx, 1);
+    saveDispatchQueueState(q);
+    return { status: 200, data: { ok: true, id: job.id, status: 'rejected', message: '已驳回并移出派活队列' } };
+  }
+  if (action === 'remove') {
+    q.jobs.splice(idx, 1);
+    saveDispatchQueueState(q);
+    return { status: 200, data: { ok: true, id: job.id, status: 'removed', message: '已从派活队列移除' } };
+  }
+  return { status: 400, data: { ok: false, error: '未知队列操作' } };
+}
+
+function stopBuiltinDispatchRun(runId) {
+  const proc = activeBuiltinRuns.get(runId);
+  if (proc) {
+    activeBuiltinRuns.delete(runId);
+    try { proc.kill('SIGTERM'); } catch {}
+  }
+  const q = loadDispatchQueueState();
+  const nowIso = new Date().toISOString();
+  const idx = q.running.findIndex((r) => String(r.run_id || r.id) === String(runId));
+  if (idx >= 0) {
+    const item = q.running.splice(idx, 1)[0];
+    q.reports[runId] = {
+      ...(q.reports[runId] || {}),
+      run_id: runId,
+      job_id: item.job_id || null,
+      title: item.title || runId,
+      kind: item.kind || 'general',
+      kind_name: item.kind_name || item.kind || '通用任务',
+      machine: item.machine || 'local',
+      machine_name: item.machine_name || '本机',
+      status: 'stopped',
+      started_at: item.started_at || nowIso,
+      finished_at: nowIso,
+      duration_s: 0.1,
+      cost_usd: 0,
+      error: '已手动停止',
+      text: `# 任务已停止 · ${item.title || runId}\n\n已于 ${nowIso} 收到停止指令并终止运行。`,
+      images: [],
+    };
+    saveDispatchQueueState(q);
+    return { status: 200, data: { ok: true, run_id: runId, status: 'stopped', message: '已停止该运行任务' } };
+  }
+  if (q.reports[runId]) {
+    return { status: 200, data: { ok: true, run_id: runId, status: q.reports[runId].status, message: '该任务已结束' } };
+  }
+  return { status: 200, data: { ok: true, run_id: runId, status: 'stopped', message: '未发现活跃运行实例，已确认停止状态' } };
+}
+
+function drainBuiltinDispatchQueue() {
+  const q = loadDispatchQueueState();
+  const cleared = q.jobs.length;
+  q.jobs = [];
+  saveDispatchQueueState(q);
+  return { status: 200, data: { ok: true, cleared, message: cleared > 0 ? `已排空 ${cleared} 项待派发任务` : '当前队列已为空' } };
 }
 
 // ---------- 内置零外部依赖本地视频时间轴审片仓（默认扫描 ~/Movies/AITownReview） ----------
@@ -4525,9 +5059,11 @@ async function overview() {
     return r.status === 200 ? upJson(r) : null;
   })();
   const pHub = (async () => {
-    if (!(await isServiceListening(HUB, 3000))) return null;
-    const r = await hubCall('GET', '/api/public/status');
-    return r.status === 200 ? upJson(r) : null;
+    if (await isServiceListening(HUB, 3000)) {
+      const r = await hubCall('GET', '/api/public/status');
+      if (r.status === 200) return upJson(r);
+    }
+    return buildBuiltinDispatchPublicStatus();
   })();
   const pCs = (async () => {
     if (await isServiceListening(CS, 3000)) {
@@ -5216,7 +5752,7 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
       });
     }
 
-    // 派活中枢与配额状态：未启动外部 :8805 时返回 hub_state: "standalone"，并通过 ~/.config/aitown-gate/accounts.json 提供本地持久化闭环（零 502）
+    // 派活中枢与配额状态：外部 :8805 启动时优先代理外部 :8805；未启动时自动接管为内置持久化任务队列（~/.config/aitown-gate/dispatch-queue.json）
     if (p === '/api/dispatch/state' && req.method === 'GET') {
       const hubAlive = await isServiceListening(HUB, 3000);
       const [r, liveQ] = await Promise.all([
@@ -5225,22 +5761,7 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
       ]);
       const rawUp = upJson(r);
       const hubOk = hubAlive && r.status === 200 && rawUp && typeof rawUp === 'object' && !rawUp.error;
-      const locSt = loadLocalAccountsState();
-      const d = hubOk ? rawUp : {
-        paused: locSt.paused,
-        hub_state: 'standalone',
-        headline: liveQ ? '本机订阅配额实时直连中' : '单机直连模式（可在设置或桌面 Antigravity 登录查看实时配额）',
-        alert: null,
-        limits: { near: 85, bad: 97 },
-        today: { dispatched: 0, done: 0, cost: 0 },
-        pacing: { target: 90, text: '' },
-        jobs: [],
-        running: [],
-        reports: [],
-        accounts: locSt.accounts,
-        machines: locSt.machines,
-        kinds: locSt.kinds,
-      };
+      const d = hubOk ? rawUp : buildBuiltinDispatchState(liveQ);
       if (liveQ) {
         if (hubOk && liveQ.gemini5hRemainingPct > 3 && liveQ.geminiWeeklyRemainingPct > 3 && d.hub_state === 'waiting_switch') {
           d.hub_state = d.paused ? 'paused' : 'running';
@@ -5272,23 +5793,55 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
       }
       return sendJson(res, 200, d);
     }
+    if (p === '/api/dispatch/public/status' && req.method === 'GET') {
+      if (await isServiceListening(HUB, 3000)) return relay(res, await hubCall('GET', '/api/public/status'));
+      return sendJson(res, 200, buildBuiltinDispatchPublicStatus());
+    }
+    if (p === '/api/dispatch/usage' && req.method === 'GET') {
+      if (await isServiceListening(HUB, 3000)) return relay(res, await hubCall('GET', '/api/usage'));
+      const locSt = loadLocalAccountsState();
+      return sendJson(res, 200, { target: 90, accounts: locSt.accounts, tokens: { generated_at: new Date().toISOString(), days: [] } });
+    }
     let mm;
     if ((mm = p.match(/^\/api\/dispatch\/reports\/([\w.-]+)$/)) && req.method === 'GET') {
-      if (!(await isServiceListening(HUB, 3000))) return sendJson(res, 404, { error: '单机模式下无调度报告' });
-      return relay(res, await hubCall('GET', `/api/reports/${mm[1]}`));
+      if (await isServiceListening(HUB, 3000)) {
+        const r = await hubCall('GET', `/api/reports/${mm[1]}`);
+        if (r.status === 200) return relay(res, r);
+      }
+      const q = loadDispatchQueueState();
+      const rep = q.reports[mm[1]];
+      if (!rep) return sendJson(res, 404, { error: '未找到该调度报告' });
+      return sendJson(res, 200, {
+        ok: true,
+        run_id: rep.run_id,
+        title: rep.title,
+        kind: rep.kind,
+        kind_name: rep.kind_name,
+        status: rep.status,
+        finished_at: rep.finished_at,
+        duration_s: rep.duration_s,
+        cost_usd: rep.cost_usd,
+        error: rep.error || null,
+        text: String(rep.text || ''),
+        images: Array.isArray(rep.images) ? rep.images : [],
+      });
     }
     if ((mm = p.match(/^\/api\/dispatch\/runs\/([\w-]+)\/files\/([\w.-]+)$/)) && (req.method === 'GET' || req.method === 'HEAD')) {
-      if (!(await isServiceListening(HUB, 3000))) return sendJson(res, 404, { error: '单机模式下无调度产物' });
+      if (!(await isServiceListening(HUB, 3000))) return sendJson(res, 404, { error: '内置队列无该二进制产物文件' });
       return proxyStream(req, res, HUB, `/api/runs/${mm[1]}/files/${encodeURIComponent(mm[2])}`);
     }
     if (p === '/api/dispatch/jobs' && req.method === 'POST') {
-      if (!(await isServiceListening(HUB, 3000))) return sendJson(res, 400, { error: '单机模式下未配置外部派活队列服务' });
       const b = await readJsonBody(req);
+      if (!(await isServiceListening(HUB, 3000))) {
+        const resLocal = enqueueBuiltinDispatchJob(b);
+        audit({ action: 'dispatch.add', mode: 'built_in', ip, device, kind: b.kind || 'general', title: cut(b.title || '', 80), prompt_head: cut(b.prompt || '', 80), status: resLocal.status });
+        return sendJson(res, resLocal.status, resLocal.data);
+      }
       const r = await hubCall('POST', '/api/jobs', { title: b.title, kind: b.kind, prompt: b.prompt, target: b.target });
       const d = upJson(r) || {};
       audit({ action: 'dispatch.add', ip, device, kind: b.kind, title: cut(b.title, 80), prompt_head: cut(b.prompt, 80), status: r.status });
       if (r.status !== 200 || !d.id) return relay(res, r);
-      const out = { id: d.id, message: d.message };
+      const out = { ok: true, id: d.id, message: d.message };
       if (b.dispatch_now === true) {
         const st = upJson(await hubCall('GET', '/api/state')) || {};
         const kind = (st.kinds || []).find((k) => k.id === b.kind);
@@ -5302,10 +5855,10 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
       }
       return sendJson(res, 200, out);
     }
-    if (req.method === 'POST' && ((mm = p.match(/^\/api\/dispatch\/(jobs\/\d+\/(?:dispatch|remove|approve|reject)|runs\/[\w.-]+\/stop|pause|resume|toggle)$/)))) {
+    if (req.method === 'POST' && ((mm = p.match(/^\/api\/dispatch\/(jobs\/[\w.-]+\/(?:dispatch|remove|approve|reject)|runs\/[\w.-]+\/stop|pause|resume|drain|toggle)$/)))) {
       const b = await readJsonBody(req);
       const subOp = mm[1];
-      audit({ action: 'dispatch.' + subOp.replace(/\/\d+\//, '.').replace(/\/[\w.-]+\//, '.'), ip, device, path: subOp });
+      audit({ action: 'dispatch.' + subOp.replace(/\/[\w.-]+\//, '.'), ip, device, path: subOp });
       if (!(await isServiceListening(HUB, 3000))) {
         const locSt = loadLocalAccountsState();
         if (subOp === 'pause') {
@@ -5318,6 +5871,10 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
           saveLocalAccountsState(locSt);
           return sendJson(res, 200, { ok: true, paused: false, message: '已恢复' });
         }
+        if (subOp === 'drain') {
+          const resDrain = drainBuiltinDispatchQueue();
+          return sendJson(res, resDrain.status, resDrain.data);
+        }
         if (subOp === 'toggle') {
           const tType = String(b.type || '');
           const tId = String(b.id || '');
@@ -5326,12 +5883,22 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
           if (listKey && Array.isArray(locSt[listKey])) {
             const target = locSt[listKey].find((x) => String(x.id) === tId);
             if (target) target.enabled = en;
-            else locSt[listKey].push({ id: tId, label: tId, name: tId, plan: '订阅配额', enabled: en, connected: true, online: true });
+            else locSt[listKey].push({ id: tId, label: tId, name: tId, plan: '订阅配额', enabled: en, connected: true, online: true, available: true });
             saveLocalAccountsState(locSt);
           }
           return sendJson(res, 200, { ok: true, message: '已更新本地开关配置' });
         }
-        return sendJson(res, 400, { error: '单机模式下不支持该外部队列操作' });
+        const jobMatch = subOp.match(/^jobs\/([\w.-]+)\/(dispatch|remove|approve|reject)$/);
+        if (jobMatch) {
+          const [, jobId, jobAct] = jobMatch;
+          const out = jobAct === 'dispatch' ? dispatchBuiltinJobById(jobId) : mutateBuiltinDispatchJob(jobId, jobAct);
+          return sendJson(res, out.status, out.data);
+        }
+        const stopMatch = subOp.match(/^runs\/([\w.-]+)\/stop$/);
+        if (stopMatch) {
+          const out = stopBuiltinDispatchRun(stopMatch[1]);
+          return sendJson(res, out.status, out.data);
+        }
       }
       return relay(res, await hubCall('POST', '/api/' + subOp, b));
     }

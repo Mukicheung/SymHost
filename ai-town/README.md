@@ -67,6 +67,7 @@ xcodebuild -project ios/AITown.xcodeproj -scheme AITown -destination 'generic/pl
   1. 将 `config/hosts.example.json` 复制为 `config/hosts.json`，按实际局域网主机名或 IP 编辑 `hosts` 数组。
   2. 在远端计算节点运行只读单机探针：`python3 fleet/fleet_agent.py node2 --port 18801`。
   3. 按需启动独立算力画廊 `python3 fleet/fleet_server.py 8800` 并重启网关，iOS 与网页端将自动按配置的节点列表渲染多机矩阵。
+- **可插拔跨机任务调度协议（`:8805`）**：未部署外部 `:8805` 服务时网关与总控台默认使用内置零依赖持久化队列（`~/.config/aitown-gate/dispatch-queue.json`）；如需接入 Skydive 拓扑探针或自定义多机调度器，详见标准 HTTP JSON 契约文档 [docs/DISPATCH-HUB-API.md](./docs/DISPATCH-HUB-API.md)。
 
 ## 目录结构
 
@@ -79,6 +80,8 @@ ai-town/
 ├── configure.sh                # 精确包名替换、口令初始化与 plistlib 自启生成脚本
 ├── config/
 │   └── hosts.example.json      # 多机集群拓扑扩展配置模板
+├── docs/
+│   └── DISPATCH-HUB-API.md     # :8805 可插拔跨机调度标准 HTTP JSON 协议契约（内置队列与外部调度器规范）
 ├── ios/                        # 原生 iOS 26 客户端工程（需 Xcode 26.0+ / iOS 26.0+）
 │   ├── AITown/                 # 主应用 Swift 源码与纯净合成演示数据
 │   ├── AITownWidget/           # 桌面/锁屏小组件与灵动岛 Live Activity 扩展

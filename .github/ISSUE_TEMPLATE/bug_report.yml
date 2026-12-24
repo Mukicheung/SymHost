@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in Token Ledger, Cross-Agent Memory (chat-recall), AGY Web, or SymHost Cockpit
+description: Report a bug in SymHost Cockpit, AGY Web, Cross-Agent Memory (chat-recall), or Token Ledger
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -12,14 +12,13 @@ body:
     id: component
     attributes:
       label: Affected Module
-      description: Which SymHost pillar does this issue affect?
+      description: Which SymHost layer does this issue affect?
       options:
-        - "run.py / quickstart (Zero-Clone Runner & Onboarding)"
-        - "ai-token-ledger (Token Cost Ledger & 2026 Wrapped Card)"
+        - "ai-town (SymHost Cockpit: Fleet Console / Sync Gateway / iOS 26 App)"
+        - "agy-suite (AGY Web 3-Pane Workbench / Themes / macOS Localization)"
         - "palimpsest/chat-recall (SQLite FTS5 Cross-Agent Memory)"
-        - "agy-suite (AGY Web 3-Pane Workbench / macOS Localization)"
-        - "ai-town (SymHost Cockpit: iOS 26 App / Gateway / Fleet Console)"
-        - "Web Playground (GitHub Pages Live Studio)"
+        - "ai-token-ledger (Local Compute Throughput Meter)"
+        - "quickstart.sh / quickstart.ps1 (Onboarding Scripts)"
     validations:
       required: true
 
@@ -51,7 +50,7 @@ body:
       label: Steps to Reproduce
       description: Minimal commands or UI steps to trigger the issue
       placeholder: |
-        1. Run `python3 ai-token-ledger/token_ledger.py summary --period 30d`
+        1. Run `./quickstart.sh`
         2. Observe ...
     validations:
       required: true

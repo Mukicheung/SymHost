@@ -137,7 +137,6 @@ class UsageEvent:
     cache_read_tokens: int = 0
     requests: int = 1
     recorded_cost_usd: float | None = None
-    is_estimated: bool = False
 
     @property
     def cache_write_tokens(self) -> int:
@@ -170,7 +169,6 @@ class UsageEvent:
             "cache_read_tokens": self.cache_read_tokens,
             "requests": self.requests,
             "recorded_cost_usd": self.recorded_cost_usd,
-            "is_estimated": self.is_estimated,
         }
 
     @classmethod
@@ -198,7 +196,6 @@ class UsageEvent:
                 and not isinstance(d.get("recorded_cost_usd"), bool)
                 else None
             ),
-            is_estimated=bool(d.get("is_estimated", False)),
         )
 
 

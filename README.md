@@ -1,238 +1,128 @@
-<div align="center">
-
 # SymHost
 
-**Audit every token, share millisecond memory across Claude Code / Codex / Antigravity, and steer your local AI agents from anywhere — 100% local, zero dependencies.**
+**A local-first personal AI compute system synced across every screen — live agent session handoff across a 3-pane web workbench, multi-host fleet console, native iOS 26 Liquid Glass & Dynamic Island client, and mobile PWA, backed by millisecond local SQLite FTS5 memory.**
 
-[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**Live Web Playground & 2026 Wrapped Card Studio**](https://mukicheung.github.io/SymHost/)
+[English](./README.md) · [简体中文](./README.zh-CN.md)
 
-[![Python Stdlib](https://img.shields.io/badge/Python_3.9+-Zero_pip_/_Stdlib-0B0D12?style=flat-square&labelColor=161B26&color=3B82F6)](./ai-token-ledger/)
-[![Node Stdlib](https://img.shields.io/badge/Node_18+-Zero_npm_/_Stdlib-0B0D12?style=flat-square&labelColor=161B26&color=10B981)](./agy-suite/)
-[![iOS 26 Liquid Glass](https://img.shields.io/badge/SwiftUI-iOS_26_Liquid_Glass-0B0D12?style=flat-square&labelColor=161B26&color=6366F1)](./ai-town/)
-[![Cross Platform](https://img.shields.io/badge/Platform-macOS_·_Windows_·_Linux-0B0D12?style=flat-square&labelColor=161B26&color=64748B)](#3-second-zero-clone-tryout)
-[![MIT License](https://img.shields.io/badge/License-MIT-0B0D12?style=flat-square&labelColor=161B26&color=94A3B8)](./LICENSE)
+![SymHost Live — 3-Pane Web Workbench, Multi-Host Console, and Native iOS 26 Client](./docs/assets/hero-symhost-live.webp)
 
-<br />
+## Quickstart
 
-<img src="./docs/assets/hero-symhost-live.webp" alt="SymHost Live — 24 Concurrent Subagents on Desktop 3-Pane Workbench & iOS 26 Liquid Glass Dynamic Island Approval" width="100%" />
-
-</div>
-
----
-
-## 3-Second Zero-Clone Tryout
-
-Audit your local AI token footprint and generate your **2026 Compute Wrapped Card & Cyber Thermal Receipt** in one command — no `git clone`, no `pip install`, no API keys, and zero outbound uploads:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/Mukicheung/SymHost/main/run.py | python3 -
-```
-
-- **On mobile or away from your dev machine?** Open the zero-install **[Live Web Playground & 2026 Wrapped Card Studio](https://mukicheung.github.io/SymHost/)** to benchmark your compute tier in 15 seconds, drop in exported ChatGPT / Claude JSON archives locally in-browser, and test-drive the interactive **iOS 26 Liquid Glass & Dynamic Island Simulator**.
-- **Ready for the full local cockpit?** Clone the suite and launch the interactive setup wizard (includes a built-in `--demo` dataset even on a brand-new machine):
+Requires Python 3.9+ and Node.js 20+ standard libraries only (zero `pip install` or `npm install` runtime dependencies; all sessions and indices remain 100% on local disk).
 
 ```bash
 # macOS / Linux / WSL2
-git clone https://github.com/Mukicheung/SymHost.git && cd SymHost
-./quickstart.sh
+git clone https://github.com/Mukicheung/SymHost.git && cd SymHost && ./quickstart.sh
 ```
 
 ```powershell
 # Windows PowerShell
-git clone https://github.com/Mukicheung/SymHost.git; cd SymHost
-powershell -ExecutionPolicy Bypass -File .\quickstart.ps1
+git clone https://github.com/Mukicheung/SymHost.git; cd SymHost; powershell -ExecutionPolicy Bypass -File .\quickstart.ps1
 ```
 
----
+## Core Architecture
 
-## Why SymHost?
+### 1. [`ai-town/`](./ai-town/) · Multi-Host Compute Console & iOS 26 Sync Client (`SymHost Cockpit`)
 
-Serious builders now run **Claude Code**, **OpenAI Codex CLI**, **Google Antigravity**, and **Cursor** side by side. Yet day-to-day agent workflows still break across four fault lines:
-
-- **Blind compute spend** — You pay $20 to $400/month across subscriptions and API keys without knowing your true pay-as-you-go API equivalent value, cache hit efficiency, or subscription payback multiplier.
-- **Siloed agent amnesia** — An architectural breakthrough solved in Claude Code three weeks ago is invisible to Codex CLI or Antigravity today, buried inside gigabytes of noisy tool-call JSONL logs.
-- **Tethered to the desk** — Long-running multi-agent builds stall on a single terminal confirmation while you step outside, forcing clumsy workarounds inside third-party chat bots.
-- **Dependency rot** — Most self-hosted AI dashboards demand Docker containers, vector databases, and hundreds of fragile `node_modules` packages before showing a single screen.
-
-**SymHost** solves all four with four loosely coupled, **stdlib-first** local pillars. Run just one script, or link the entire stack on your own hardware.
-
----
-
-## Four Modular Pillars
-
-### 1. Token Ledger & 2026 Wrapped Card (`ai-token-ledger/`)
-
-**9-dimensional zero-drift token accounting, subscription ROI calculator, and retina shareable cards.**
-
-<img src="./docs/assets/module-ledger-receipt.webp" alt="Token Ledger 100B+ Growth Curve & Subscription ROI Cyber Thermal Receipt" width="100%" />
-
-- **Multi-Source Local Deduplication**: Scans local transcripts across **Claude Code**, **OpenAI Codex CLI**, **Google Antigravity**, and **Cursor**, plus optional **ChatGPT / Claude web JSON exports** and multi-host SSH fleets.
-- **9D Zero-Drift Reconciliation**: Audits Input, Output, Cache Write, and Cache Read buckets against official per-model API pricing (`config/pricing.json`) with mathematical zero-cent discrepancy across daily, vendor, and model dimensions.
-- **Subscription ROI & Wrapped Studio**: Benchmarks flat-rate plans (Max 20x / AI Ultra / Pro) against equivalent API spend, and exports **Black-Gold 2026 Wrapped Cards** or **Cyber Thermal Receipts** (with automatic local path redaction).
-- **Zero `pip install`**: Pure Python 3.9+ standard library on macOS, Windows, and Linux.
+- **Desktop Multi-Host Console (`:8880`)**: Pure Python stdlib hardware, port, and service telemetry across local or multi-machine / NAS topologies (`ai-town/config/hosts.json`, zero-config localhost probe out of the box).
+- **Bidirectional Session & Frame-Accurate Review Gateway (`:8886`)**: Zero-`npm` Node.js gateway bridging live desktop agent streams, frame-accurate local video review, built-in local task queue, and pluggable `:8805` cross-host dispatch protocol ([`ai-town/docs/DISPATCH-HUB-API.md`](./ai-town/docs/DISPATCH-HUB-API.md)).
+- **Native SwiftUI iOS 26 Client (`ai-town/ios/`)**: Native Liquid Glass controls, Live Activities, and Dynamic Island action approvals. Supports free personal Apple ID signing on Xcode 26+ with an offline demo mode.
 
 ```bash
-cd ai-token-ledger
-python3 token_ledger.py summary --period all          # Terminal audit (append --demo on clean machines)
-python3 token_ledger.py web --port 8795               # Launch interactive daylight growth dashboard
-python3 token_ledger.py card --period ytd --out wrapped-2026.png
+cd ai-town
+./configure.sh --bundle-id com.yourname.symhost -y && ./start.sh
 ```
 
----
+![SymHost Cockpit Multi-Host Desktop Console](./docs/assets/preview-ai-town-console-clean.png)
 
-### 2. Millisecond Cross-Agent Memory & Soul Mirror (`palimpsest/chat-recall/`)
+![SymHost Cockpit Native iOS 26 Liquid Glass Client](./docs/assets/preview-ios-clean.png)
 
-**Single-file SQLite FTS5 memory engine that condenses 158,000+ raw turns into 218 MB on local NVMe.**
+### 2. [`agy-suite/`](./agy-suite/) · Desktop & Mobile PWA 3-Pane Workbench (`AGY Web`)
 
-<img src="./docs/assets/module-memory-nvme.webp" alt="Palimpsest Chat-Recall — 98.5% Noise Compression into Local NVMe SQLite FTS5" width="100%" />
-
-- **98.5% Context Noise Stripping**: Automatically strips verbose `tool_use` payloads, file dumps, and system wrappers — indexing only your authentic prompts and core assistant conclusions.
-- **Millisecond CJK + English Hybrid FTS5**: Combines SQLite `unicode61` FTS5 with CJK Bigram indexing and exact substring verification for instant, zero-false-positive recall across English, Chinese, Japanese, and code identifiers.
-- **Zero-Token Soul Mirror (`wrapped`)**: Run `recall.py wrapped` to compute your annual late-night coding rhythm, agent collaboration persona, and high-frequency engineering vocabulary locally with **0 LLM tokens spent**.
-- **Plug-and-Play Agent Skill**: Mounts directly into Claude Code and Antigravity so every new session proactively recalls prior architectural decisions.
-
-```bash
-cd palimpsest/chat-recall
-python3 recall.py sync                                # Incremental multi-agent transcript indexing
-python3 recall.py search "cursor pagination cache"    # Sub-10ms cross-agent exact recall
-python3 recall.py wrapped                             # Generate 0-token 2026 Soul Mirror persona report
-./install.sh --schedule --install-skill --enable-proactive
-```
-
-<details>
-<summary><strong>Optional Advanced Deployment: Full Citation-Backed AI Diary Web Platform (PostgreSQL 17)</strong></summary>
-
-<br />
-
-Over 95% of users only need the zero-dependency `palimpsest/chat-recall/` engine above. If you also want an automated daily first-person engineering journal with paragraph-level transcript citations and semantic vector retrieval, `palimpsest/` includes a full-stack **FastAPI + Next.js + PostgreSQL 17 (`pgvector`)** archive platform with lexical fallback. See [`palimpsest/README.md`](./palimpsest/README.md) for deployment instructions.
-
-</details>
-
----
-
-### 3. AGY Web 3-Pane Workbench (`agy-suite/`)
-
-**Zero-npm 3-pane browser workbench, instant studio themes, and full-screen mobile PWA.**
-
-<img src="./docs/assets/preview-agy-themes-clean.png" alt="AGY Web 3-Pane Workbench — Default Daylight, Obsidian Dark, and Warm Studio Themes with 24 Concurrent Subagents" width="100%" />
-
-- **Full 3-Pane Concurrency in Any Browser**: Exposes workspace session switching (left), primary agent stream (center), and live subagent swarm + code review/terminal panels (right) over a zero-dependency Node.js 18+ reverse gateway (`:8889`).
-- **Three Precision Themes**: Switch live via `Alt+Shift+T` between **Default Daylight**, **Obsidian Dark**, and **Warm Studio** — engineered via clean CSS semantic variables without destructive canvas or media inversion filters.
-- **LAN Zero-Friction, WAN Hardened**: Seamless local loopback/LAN access paired with automatic brute-force rate limiting and high-entropy token authentication when exposed over tunnels.
-- **Standalone Mobile PWA & macOS Non-Invasive Localization**: Install as a frameless full-screen PWA on Android/iOS with edge-swipe drawer gestures; includes an optional Swift menu-bar CDP UI localizer (`antigravity-zh/`) for macOS that preserves official `.app` code signatures and auto-updates.
+- **3-Pane Concurrency (`:8889`)**: Zero-`npm` Node.js 18+ reverse gateway exposing workspace sessions (left), primary task stream and code diffs (center), and 20+ concurrent subagents (right) in one browser view.
+- **Live Themes, Standalone PWA & macOS Localization**: Instant `Alt+Shift+T` switching across Default Light, Obsidian Dark, and Warm Studio themes; passwordless LAN with hardened WAN token auth; full-screen mobile PWA with edge drawers; optional non-invasive macOS Swift menu-bar CDP localizer (`agy-suite/antigravity-zh/`) that preserves `.app` signatures.
 
 ```bash
 cd agy-suite/agy-web
-./setup.sh            # Windows: node ops.mjs init
-node server.js        # Serves at http://127.0.0.1:8889
+./setup.sh && node server.js   # Windows: node .\ops.mjs setup --non-interactive && node .\server.js
 ```
 
----
+![AGY Web 3-Pane Workbench Themes](./docs/assets/preview-agy-themes-clean.png)
 
-### 4. SymHost Cockpit (`ai-town/`)
+### 3. [`palimpsest/`](./palimpsest/) · Millisecond Cross-Agent Local Memory (`chat-recall`)
 
-**Native SwiftUI iOS 26 Liquid Glass handheld cockpit, Dynamic Island approvals, and multi-host fleet console.**
-
-*(Note: Housed in the `ai-town/` directory for backward script compatibility, **SymHost Cockpit** is a native infrastructure & agent control cockpit — completely unrelated to pixel-art simulation games.)*
-
-- **True Native iOS 26 Liquid Glass & Dynamic Island**: Built with SwiftUI for iOS 26+, featuring translucent Liquid Glass model/depth sliders, Live Activities, and **Dynamic Island interactive action approvals** so you can authorize or defer critical agent tasks with one thumb while away from your desk.
-- **Multi-Host Fleet & Frame-Accurate Review (`:8880` / `:8886`)**: Zero-pip Python desktop daylight console + zero-npm Node.js 20+ sync gateway monitoring CPU/GPU/VRAM and token throughput across Mac, Linux, Windows, and NAS nodes, complete with a frame-accurate local video review bay.
-- **No Mac or Xcode? Try It Live in Browser**: Windows/Linux builders — or anyone wanting an instant preview — can test the interactive **iOS 26 Liquid Glass & Dynamic Island Simulator** right inside the **[SymHost Web Playground](https://mukicheung.github.io/SymHost/)**. On macOS + Xcode 26+, deploy to your iPhone using a free personal Apple ID (`./configure.sh --bundle-id com.yourname.symhost -y && ./start.sh`).
-
----
-
-## AI-Native Remix (`AGENTS.md`)
-
-**SymHost is built to be reshaped by your own AI coding agents in minutes.**
-
-<img src="./docs/assets/agents-drag-remix.webp" alt="Drag SymHost into your AI coding agent to remix themes and custom domain workflows" width="100%" />
-
-Both the root repository and every module ship with a strict architectural contract in **[`AGENTS.md`](./AGENTS.md)**. Drag the folder into **Claude Code**, **Antigravity**, **Codex**, or **Cursor** and paste a single prompt to turn SymHost into your bespoke vertical cockpit:
-
-1. **Swap the iOS Center Tab in 3 Steps**: Replace the default studio review tab in `AITownApp.swift` with an ArXiv paper triage reader, live portfolio monitor, or CI release deck — `PBXFileSystemSynchronizedRootGroup` picks up new Swift views automatically without touching `.pbxproj` files.
-2. **Author Custom Workbench Themes**: Clone `obsidian-dark.css`, tune semantic tokens, and register the key in `VALID_THEMES` to wire up keyboard shortcuts and mobile drawers instantaneously.
-3. **Plug In New Agent Logs**: Add a 40-line collector in `ai-token-ledger/collectors/` and `palimpsest/chat-recall/` while keeping 9D zero-drift unit tests green.
-
-> **Copy-Paste Remix Prompt Example:**
-> *"Read `AGENTS.md` at the repo root first. Replace the middle tab of the SymHost Cockpit iOS app (`ai-town/ios`) with a daily GitHub Trending & ArXiv digest board backed by a lightweight endpoint in `gateway/gate.mjs`, allow sending any paper directly to Tab 1 for deep agent breakdown, and verify with `xcodebuild`."*
-
----
-
-## Selective Standalone Usage
-
-You never have to run all four pillars. Pull a single directory with `npx degit` or grab pre-split archives from [GitHub Releases](https://github.com/Mukicheung/SymHost/releases/latest):
+- **Noise-Stripped SQLite FTS5 + CJK Bigram Engine**: Single-file Python stdlib engine (`palimpsest/chat-recall/recall.py`) that strips raw tool-call JSON payloads and indexes user prompts and assistant conclusions across Claude Code, OpenAI Codex CLI, and Google Antigravity for sub-10ms local recall.
+- **Cross-Session Skill Mount**: Registers directly as a local retrieval skill so new sessions recall historical engineering decisions across tools.
 
 ```bash
-npx degit Mukicheung/SymHost/ai-token-ledger my-token-ledger
-npx degit Mukicheung/SymHost/palimpsest/chat-recall my-agent-memory
+cd palimpsest/chat-recall
+python3 recall.py sync && python3 recall.py search "query"
+./install.sh --schedule --install-skill
 ```
 
-- [`ai-token-ledger/`](./ai-token-ledger/) — Cross-vendor 9D token cost ledger, ROI calculator & 2026 Wrapped Card generator
-- [`palimpsest/chat-recall/`](./palimpsest/chat-recall/) — Zero-dependency SQLite FTS5 cross-agent memory & 0-token Soul Mirror
-- [`agy-suite/`](./agy-suite/) — Zero-npm 3-pane browser workbench, 3 studio themes, mobile PWA & macOS CDP localizer
-- [`ai-town/`](./ai-town/) — SymHost Cockpit: native SwiftUI iOS 26 Liquid Glass client, Dynamic Island gateway & fleet console
-
 <details>
-<summary><strong>System Architecture & Local Port Topology (Click to expand)</strong></summary>
+<summary>Optional: PostgreSQL 17 Citation-Backed Daily AI Engineering Journal</summary>
 
-<br />
+`palimpsest/` also includes an optional FastAPI + Next.js + PostgreSQL 17 (`pgvector`) archive web app for automated daily engineering logs with paragraph-level transcript citations and lexical fallback. See [`palimpsest/README.md`](./palimpsest/README.md).
+</details>
+
+### 4. [`ai-token-ledger/`](./ai-token-ledger/) · Local Compute Throughput Meter
+
+Pure Python 3.9+ stdlib utility that deduplicates local multi-agent transcripts across Input, Output, Cache Write, and Cache Read buckets against official model pricing (`config/pricing.json`) with zero-drift reconciliation across CLI and a local `:8795` trend view:
+
+```bash
+python3 ai-token-ledger/token_ledger.py summary --period all
+python3 ai-token-ledger/token_ledger.py web --port 8795
+```
+
+## Full-Terminal Sync Topology
 
 ```mermaid
 flowchart TD
-    subgraph AGENTS["Local AI Engines (Swap or Run Concurrently)"]
-        A1["Claude Code CLI"]
-        A2["OpenAI Codex CLI / Cursor"]
-        A3["Google Antigravity"]
+    subgraph SURFACES["Synced Client Surfaces"]
+        S1["Desktop Browsers (macOS / Windows / Linux)"]
+        S2["Native iOS 26 SwiftUI Client (Liquid Glass & Dynamic Island)"]
+        S3["Full-Screen Mobile PWA (iOS / Android)"]
     end
 
-    subgraph DATA["Zero-Dependency Memory & Cost Audit Layer (Python 3.9+ Stdlib)"]
-        M1["palimpsest/chat-recall · Noise-Stripped SQLite FTS5 + Soul Mirror"]
-        T1["ai-token-ledger (:8795) · 9D Zero-Drift Ledger & Wrapped Card Studio"]
+    subgraph GATEWAYS["Zero-npm Local Gateways & Control Plane"]
+        G1["ai-town/gateway (:8886) · Live Session Sync, Task Queue & Review Bay"]
+        G2["ai-town/web-console (:8880) · Multi-Host Fleet Console & :8805 Dispatch Protocol"]
+        G3["agy-suite/agy-web (:8889) · 3-Pane Concurrent Workbench & 3 Themes"]
     end
 
-    subgraph GATE["Zero-npm Local Gateway Layer (Node.js Built-ins)"]
-        G1["agy-suite/agy-web (:8889) · 3-Pane Web Workbench & 3 Themes"]
-        G2["SymHost Cockpit Gateway (:8886) + Fleet Console (:8880)"]
+    subgraph RUNTIMES["Local & Multi-Host Agent Runtimes"]
+        R1["Google Antigravity"]
+        R2["Claude Code CLI"]
+        R3["OpenAI Codex CLI"]
     end
 
-    subgraph CLIENTS["Everywhere Surfaces"]
-        C1["macOS / Windows / Linux Desktop Browsers"]
-        C2["Native iOS 26 SwiftUI App (Liquid Glass + Dynamic Island)"]
-        C3["Standalone Full-Screen Mobile PWA (iOS / Android)"]
+    subgraph STORAGE["Zero-pip Shared Local State (Python 3.9+ Stdlib)"]
+        D1["palimpsest/chat-recall · SQLite FTS5 + CJK Bigram Shared Memory"]
+        D2["ai-token-ledger (:8795) · 4-Bucket Deduplicated Throughput Meter"]
     end
 
-    AGENTS --> M1
-    AGENTS --> T1
-    M1 -.->|"Proactive Cross-Session Recall"| AGENTS
-    AGENTS <--> G1
-    AGENTS <--> G2
-    T1 --> G2
-    G1 <--> C1
-    G1 <--> C3
-    G2 <--> C2
-    G2 <--> C1
+    S1 <--> G3
+    S3 <--> G3
+    S1 <--> G1
+    S1 <--> G2
+    S2 <--> G1
+    G1 <--> G2
+    G3 <--> R1
+    G1 <--> R1
+    G2 <--> R2
+    G2 <--> R3
+    R1 --> D1
+    R2 --> D1
+    R3 --> D1
+    D1 -.->|"Cross-Agent Context Recall"| RUNTIMES
+    RUNTIMES --> D2
 ```
 
-</details>
+## Adapt With Your Own AI (`AGENTS.md`)
 
----
+Both the repository root and each module ship with an architectural contract in [`AGENTS.md`](./AGENTS.md) covering module boundaries, zero-`.pbxproj` iOS tab customization, CSS theme variables, and collector interfaces. Drop the repository into your own AI coding agent to reshape any surface for your local hardware topology, or pull individual modules standalone via `npx degit Mukicheung/SymHost/<module>`.
 
-## Community, Privacy & License
+## License
 
-- **100% Local Data Sovereignty**: All transcripts, SQLite FTS5 indices, and token ledgers stay on your disk. Shareable cards redact filesystem paths automatically.
-- **Contributing & Governance**: See [`CONTRIBUTING.md`](./CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md). PRs adding new local agent collectors or Wrapped themes are warmly welcome.
-- **License**: Released under the [MIT License](./LICENSE).
-
----
-
-## Star History
-
-<div align="center">
-
-[![Star History Chart](https://api.star-history.com/svg?repos=Mukicheung/SymHost&type=Date)](https://star-history.com/#Mukicheung/SymHost&Date)
-
-<br />
-
-If **SymHost** helps you audit your AI compute ROI, recall a lost breakthrough across agents, or approve a build from your pocket, consider leaving a **Star** so more local-first builders can find it.
-
-</div>
+Released under the [MIT License](./LICENSE). Contribution guidelines: [`CONTRIBUTING.md`](./CONTRIBUTING.md).

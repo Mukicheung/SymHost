@@ -220,9 +220,16 @@ def load_topology_config() -> dict:
 CFG = load_topology_config()
 PROJECTS_DIR = Path(os.path.expanduser(str(CFG.get("projects_dir") or detect_default_projects_dir())))
 HOSTS: list[dict] = CFG.get("hosts") or []
-HUB_BASE = str(CFG.get("hub_url") or "").rstrip("/")
+HUB_BASE = str(os.environ.get("AITOWN_HUB_URL") or CFG.get("hub_url") or "").rstrip("/")
+HUB_PORT = int(os.environ.get("HUB_PORT", "8805"))
+GATE_CONF_DIR = Path(os.environ.get("GATE_CONF_DIR") or str(Path.home() / ".config" / "aitown-gate"))
+ACCOUNTS_FILE = GATE_CONF_DIR / "accounts.json"
+DISPATCH_QUEUE_FILE = GATE_CONF_DIR / "dispatch-queue.json"
+GATE_USAGE_FILE = GATE_CONF_DIR / "usage.json"
 
 lock = threading.Lock()
+hub_state_lock = threading.Lock()
+_hub_probe_cache: dict = {"t": 0.0, "base": ""}
 cache: dict = {"world": None, "t": 0}
 live: dict = {"data": None}
 skill_cache: dict = {"data": None}
@@ -1284,24 +1291,461 @@ def skill_loop() -> None:
 
 
 HUB_GET = re.compile(r"^/api/hub/(state|usage|public/status|reports/[\w.-]+)$")
-HUB_POST = re.compile(r"^/api/hub/(pause|resume|drain|toggle|runs/[\w.-]+/stop|jobs/\d+/(approve|reject))$")
+HUB_POST = re.compile(r"^/api/hub/(pause|resume|drain|toggle|jobs|runs/[\w.-]+/stop|jobs/[\w.-]+/(dispatch|remove|approve|reject))$")
+
+HIGH_RISK_DISPATCH_KINDS = {"publish", "delete", "spend", "live_service", "high_risk"}
+DEFAULT_DISPATCH_KINDS = [
+    {"id": "general", "name": "通用任务", "risk": "auto", "resource": "local", "note": "常规本地队列流转与自定义执行钩子", "available": True, "enabled": True},
+    {"id": "research", "name": "调研与报告", "risk": "auto", "resource": "local", "note": "资料整理、架构分析与总结报告", "available": True, "enabled": True},
+    {"id": "bug_hunt", "name": "代码巡检", "risk": "auto", "resource": "local", "note": "静态检查、缺陷排查与回归验证", "available": True, "enabled": True},
+    {"id": "memory_review", "name": "文档与索引整理", "risk": "auto", "resource": "local", "note": "梳理工程文档与知识库索引", "available": True, "enabled": True},
+    {"id": "publish", "name": "公开发布", "risk": "approval", "resource": "local", "note": "仅准备发布方案，需人工批准", "available": True, "enabled": True},
+    {"id": "live_service", "name": "变更在线服务", "risk": "approval", "resource": "local", "note": "输出变更与回滚步骤，需人工批准", "available": True, "enabled": True},
+    {"id": "delete", "name": "清理与删除", "risk": "approval", "resource": "local", "note": "仅列出待清理清单，绝不自动盲删", "available": True, "enabled": True},
+    {"id": "spend", "name": "预算与采购", "risk": "approval", "resource": "local", "note": "仅核算清单与金额，绝不自动扣款", "available": True, "enabled": True},
+]
+
+
+def _read_json_file(fp: Path, default: dict | None = None) -> dict:
+    try:
+        if fp.is_file():
+            d = json.loads(fp.read_text(encoding="utf-8"))
+            if isinstance(d, dict):
+                return d
+    except Exception:
+        pass
+    return {} if default is None else default
+
+
+def _write_json_atomic(fp: Path, data: dict) -> None:
+    fp.parent.mkdir(parents=True, exist_ok=True)
+    tmp = fp.with_name(fp.name + ".tmp")
+    payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, payload)
+    finally:
+        os.close(fd)
+    os.replace(str(tmp), str(fp))
+
+
+def _is_tcp_listening(host: str, port: int, timeout_s: float = 0.25) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout_s):
+            return True
+    except OSError:
+        return False
+
+
+def _resolve_external_hub_base() -> str:
+    now = time.time()
+    if now - float(_hub_probe_cache.get("t") or 0.0) < 2.5:
+        return str(_hub_probe_cache.get("base") or "")
+
+    resolved = ""
+    if HUB_BASE:
+        parsed = urllib.parse.urlsplit(HUB_BASE)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if _is_tcp_listening(host, port):
+            resolved = HUB_BASE
+    elif _is_tcp_listening("127.0.0.1", HUB_PORT):
+        resolved = f"http://127.0.0.1:{HUB_PORT}"
+
+    _hub_probe_cache["t"] = now
+    _hub_probe_cache["base"] = resolved
+    return resolved
+
+
+def _load_local_accounts_state() -> dict:
+    base = _read_json_file(ACCOUNTS_FILE, {})
+    accounts = base.get("accounts") if isinstance(base.get("accounts"), list) and base.get("accounts") else [
+        {"id": "primary", "label": "主力订阅账号", "plan": "订阅配额", "enabled": True, "current": True}
+    ]
+    saved_machines = [m for m in (base.get("machines") or []) if isinstance(m, dict) and m.get("id")]
+    saved_m_map = {str(m["id"]): m for m in saved_machines}
+
+    machines: list[dict] = []
+    seen_m: set[str] = set()
+    for h in HOSTS:
+        if not isinstance(h, dict) or not h.get("id"):
+            continue
+        mid = str(h["id"])
+        seen_m.add(mid)
+        prev = saved_m_map.get(mid, {})
+        machines.append({
+            "id": mid,
+            "name": str(prev.get("name") or h.get("name") or mid),
+            "note": str(prev.get("note") or h.get("shortRole") or h.get("spec") or ("本机工作站" if h.get("local") else "集群节点")),
+            "enabled": bool(prev["enabled"]) if "enabled" in prev else True,
+            "connected": True,
+            "online": True,
+        })
+    for prev in saved_machines:
+        mid = str(prev["id"])
+        if mid not in seen_m:
+            machines.append({"connected": True, "online": True, "enabled": True, **prev, "id": mid})
+    if not machines:
+        host_name = socket.gethostname().split(".")[0] or "LocalHost"
+        machines = [{"id": "local", "name": host_name, "note": "本机工作站", "enabled": True, "connected": True, "online": True}]
+
+    saved_kinds = [k for k in (base.get("kinds") or []) if isinstance(k, dict) and k.get("id")]
+    saved_k_map = {str(k["id"]): k for k in saved_kinds}
+    seen_k: set[str] = set()
+    kinds: list[dict] = []
+    for k in DEFAULT_DISPATCH_KINDS:
+        kid = str(k["id"])
+        seen_k.add(kid)
+        prev = saved_k_map.get(kid, {})
+        kinds.append({
+            **k,
+            **prev,
+            "id": kid,
+            "risk": k["risk"],
+            "enabled": bool(prev["enabled"]) if "enabled" in prev else bool(k["enabled"]),
+        })
+    for prev in saved_kinds:
+        kid = str(prev["id"])
+        if kid not in seen_k:
+            kinds.append({"available": True, "enabled": True, "risk": "auto", "resource": "local", "note": "", **prev, "id": kid})
+
+    return {"paused": bool(base.get("paused", False)), "accounts": accounts, "machines": machines, "kinds": kinds}
+
+
+def _load_dispatch_queue_state() -> dict:
+    today_str = dt.date.today().isoformat()
+    base = _read_json_file(DISPATCH_QUEUE_FILE, {})
+    raw_next = base.get("next_id")
+    next_id = int(raw_next) if isinstance(raw_next, int) and raw_next >= 1 else 1
+    jobs = [j for j in (base.get("jobs") or []) if isinstance(j, dict)]
+    running = [r for r in (base.get("running") or []) if isinstance(r, dict)]
+    raw_reports = base.get("reports")
+    reports = raw_reports if isinstance(raw_reports, dict) else {}
+    raw_today = base.get("today") if isinstance(base.get("today"), dict) else {}
+    if raw_today.get("date") == today_str:
+        today = {
+            "date": today_str,
+            "dispatched": int(raw_today.get("dispatched") or 0),
+            "done": int(raw_today.get("done") or 0),
+            "cost": float(raw_today.get("cost") or 0.0),
+        }
+    else:
+        today = {"date": today_str, "dispatched": 0, "done": 0, "cost": 0.0}
+    return {"next_id": next_id, "jobs": jobs, "running": running, "reports": reports, "today": today}
+
+
+def _save_dispatch_queue_state(q: dict) -> None:
+    reports = q.get("reports") or {}
+    if isinstance(reports, dict) and len(reports) > 120:
+        ordered = sorted(
+            reports.items(),
+            key=lambda kv: str((kv[1] or {}).get("finished_at") or (kv[1] or {}).get("started_at") or ""),
+            reverse=True,
+        )
+        q["reports"] = dict(ordered[:100])
+    _write_json_atomic(DISPATCH_QUEUE_FILE, q)
+
+
+def _recent_dispatch_reports(reports_map: dict, limit: int = 20) -> list[dict]:
+    items = [r for r in (reports_map or {}).values() if isinstance(r, dict) and r.get("run_id")]
+    items.sort(key=lambda r: str(r.get("finished_at") or r.get("started_at") or ""), reverse=True)
+    out: list[dict] = []
+    for r in items[:limit]:
+        out.append({
+            "run_id": str(r.get("run_id")),
+            "title": str(r.get("title") or ""),
+            "kind": str(r.get("kind") or "general"),
+            "kind_name": str(r.get("kind_name") or r.get("kind") or "通用任务"),
+            "machine": str(r.get("machine") or "local"),
+            "machine_name": str(r.get("machine_name") or r.get("machine") or "本机"),
+            "status": str(r.get("status") or "done"),
+            "finished_at": r.get("finished_at") or r.get("started_at") or dt.datetime.now(dt.timezone.utc).isoformat(),
+            "duration_s": float(r.get("duration_s") or 0.0),
+            "cost_usd": float(r.get("cost_usd") or 0.0),
+            "error": r.get("error"),
+        })
+    return out
+
+
+def _builtin_hub_call(method: str, sub_path: str, body: bytes | None = None) -> tuple[int, bytes]:
+    def _resp(code: int, payload: dict) -> tuple[int, bytes]:
+        return code, json.dumps(payload, ensure_ascii=False).encode("utf-8")
+
+    now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+    with hub_state_lock:
+        loc_st = _load_local_accounts_state()
+        q = _load_dispatch_queue_state()
+        hub_state = "paused" if loc_st["paused"] else "running"
+
+        if method == "GET":
+            usage_days: list = []
+            raw_usage = _read_json_file(GATE_USAGE_FILE, {})
+            if isinstance(raw_usage.get("days"), list):
+                usage_days = raw_usage["days"][-7:]
+            usage_obj = {
+                "target": 90,
+                "accounts": loc_st["accounts"],
+                "tokens": {"generated_at": now_iso, "days": usage_days},
+            }
+            if sub_path == "usage":
+                return _resp(200, usage_obj)
+
+            queued_cnt = sum(1 for j in q["jobs"] if j.get("status") == "queued")
+            appr_cnt = sum(1 for j in q["jobs"] if j.get("status") == "awaiting_approval")
+            if loc_st["paused"]:
+                headline = "内置派活队列已暂停"
+            elif q["running"]:
+                headline = f"内置队列正在执行 {len(q['running'])} 项任务"
+            elif appr_cnt > 0:
+                headline = f"{appr_cnt} 项高风险任务等待人工批准"
+            elif queued_cnt > 0:
+                headline = f"{queued_cnt} 项任务在内置队列中待派发"
+            else:
+                headline = f"内置派活队列就绪（监听 :{HUB_PORT} 可无缝切换外部跨机调度器）"
+
+            if sub_path == "public/status":
+                return _resp(200, {
+                    "version": 1,
+                    "updated_at": now_iso,
+                    "paused": loc_st["paused"],
+                    "hub_state": hub_state,
+                    "hub_mode": "built_in",
+                    "headline": headline,
+                    "machines": loc_st["machines"],
+                    "accounts": loc_st["accounts"],
+                    "running": q["running"],
+                    "queue": {"queued": queued_cnt, "awaiting_approval": appr_cnt},
+                    "today": q["today"],
+                })
+
+            if sub_path == "state":
+                norm_running = [
+                    {**r, "id": r.get("id") or r.get("run_id"), "run_id": r.get("run_id") or r.get("id")}
+                    for r in q["running"]
+                ]
+                return _resp(200, {
+                    "paused": loc_st["paused"],
+                    "hub_state": hub_state,
+                    "hub_mode": "built_in",
+                    "headline": headline,
+                    "alert": None,
+                    "limits": {"near": 85, "bad": 97},
+                    "today": q["today"],
+                    "pacing": {"target": 90, "text": "当前已暂停自动派发" if loc_st["paused"] else "内置轻量持久化队列运行中"},
+                    "jobs": q["jobs"],
+                    "running": norm_running,
+                    "reports": _recent_dispatch_reports(q["reports"], 20),
+                    "accounts": loc_st["accounts"],
+                    "machines": loc_st["machines"],
+                    "kinds": loc_st["kinds"],
+                    "usage": usage_obj,
+                })
+
+            if sub_path.startswith("reports/"):
+                run_id = sub_path.split("reports/", 1)[1]
+                rep = q["reports"].get(run_id)
+                if not isinstance(rep, dict):
+                    return _resp(404, {"error": "未找到该调度报告"})
+                return _resp(200, {
+                    "ok": True,
+                    "run_id": rep.get("run_id", run_id),
+                    "title": rep.get("title", ""),
+                    "status": rep.get("status", "done"),
+                    "finished_at": rep.get("finished_at"),
+                    "text": str(rep.get("text") or ""),
+                    "images": rep.get("images") if isinstance(rep.get("images"), list) else [],
+                })
+            return _resp(404, {"error": "未找到该调度查询接口"})
+
+        payload: dict = {}
+        if body:
+            try:
+                parsed = json.loads(body.decode("utf-8"))
+                if isinstance(parsed, dict):
+                    payload = parsed
+            except Exception:
+                return _resp(400, {"error": "请求 JSON 格式无效"})
+
+        if sub_path == "pause":
+            loc_st["paused"] = True
+            _write_json_atomic(ACCOUNTS_FILE, loc_st)
+            return _resp(200, {"ok": True, "paused": True, "message": "已暂停派活"})
+
+        if sub_path == "resume":
+            loc_st["paused"] = False
+            _write_json_atomic(ACCOUNTS_FILE, loc_st)
+            return _resp(200, {"ok": True, "paused": False, "message": "已恢复派活"})
+
+        if sub_path == "drain":
+            cleared = len(q["jobs"])
+            q["jobs"] = []
+            _save_dispatch_queue_state(q)
+            return _resp(200, {"ok": True, "cleared": cleared, "message": f"已排空 {cleared} 项待派发任务" if cleared else "当前队列已为空"})
+
+        if sub_path == "toggle":
+            t_type = str(payload.get("type") or "")
+            t_id = str(payload.get("id") or "")
+            enabled = bool(payload.get("enabled"))
+            key_map = {"account": "accounts", "machine": "machines", "kind": "kinds"}
+            list_key = key_map.get(t_type, "")
+            if list_key and isinstance(loc_st.get(list_key), list):
+                matched = False
+                for item in loc_st[list_key]:
+                    if str(item.get("id")) == t_id:
+                        item["enabled"] = enabled
+                        matched = True
+                        break
+                if not matched and t_id:
+                    loc_st[list_key].append({"id": t_id, "label": t_id, "name": t_id, "plan": "订阅配额", "enabled": enabled, "connected": True, "online": True, "available": True})
+                _write_json_atomic(ACCOUNTS_FILE, loc_st)
+            return _resp(200, {"ok": True, "message": "已更新本地开关配置"})
+
+        if sub_path == "jobs":
+            kind_id = str(payload.get("kind") or "general").strip() or "general"
+            kind_obj = next((k for k in loc_st["kinds"] if str(k.get("id")) == kind_id), None)
+            is_high_risk = bool(
+                payload.get("require_approval") is True
+                or payload.get("risk") == "approval"
+                or (kind_obj and kind_obj.get("risk") == "approval")
+                or kind_id in HIGH_RISK_DISPATCH_KINDS
+            )
+            job_id = int(q["next_id"])
+            q["next_id"] = job_id + 1
+            raw_title = str(payload.get("title") or "").strip()
+            raw_prompt = str(payload.get("prompt") or "")
+            title = raw_title or (raw_prompt.strip()[:48] if raw_prompt.strip() else f"派活任务 #{job_id}")
+            job = {
+                "id": job_id,
+                "title": title,
+                "kind": kind_id,
+                "kind_name": (kind_obj or {}).get("name") or kind_id,
+                "risk": "approval" if is_high_risk else "auto",
+                "prompt": raw_prompt,
+                "target": str(payload.get("target") or "local").strip() or "local",
+                "status": "awaiting_approval" if is_high_risk else "queued",
+                "approved": False,
+                "run_id": None,
+                "created_at": now_iso,
+            }
+            q["jobs"].append(job)
+            _save_dispatch_queue_state(q)
+            return _resp(200, {
+                "ok": True,
+                "id": job_id,
+                "status": job["status"],
+                "message": "已加入待审批队列，等待人工确认" if is_high_risk else "已加入内置派活队列",
+            })
+
+        m_job = re.match(r"^jobs/([\w.-]+)/(dispatch|remove|approve|reject)$", sub_path)
+        if m_job:
+            raw_id, act = m_job.group(1), m_job.group(2)
+            idx = next((i for i, j in enumerate(q["jobs"]) if str(j.get("id")) == raw_id), -1)
+            if idx < 0:
+                return _resp(404, {"ok": False, "error": "未找到该队列任务"})
+            job = q["jobs"][idx]
+            if act == "approve":
+                job["approved"] = True
+                job["approved_at"] = now_iso
+                if job.get("status") == "awaiting_approval":
+                    job["status"] = "queued"
+                _save_dispatch_queue_state(q)
+                return _resp(200, {"ok": True, "id": job["id"], "status": job["status"], "approved": True, "message": "已记录批准状态（安全模式不盲跑高危命令）"})
+            if act in ("reject", "remove"):
+                q["jobs"].pop(idx)
+                _save_dispatch_queue_state(q)
+                msg = "已驳回并移出派活队列" if act == "reject" else "已从派活队列移除"
+                return _resp(200, {"ok": True, "id": job["id"], "status": "rejected" if act == "reject" else "removed", "message": msg})
+            if act == "dispatch":
+                if (job.get("risk") == "approval" or job.get("status") == "awaiting_approval") and not job.get("approved"):
+                    return _resp(400, {"ok": False, "error": "该高风险任务尚未批准，请先调用 approve 确认"})
+                q["jobs"].pop(idx)
+                run_id = f"run-{job['id']}-{int(time.time() * 1000):x}"
+                target_m = next((m for m in loc_st["machines"] if str(m.get("id")) == str(job.get("target"))), None) or loc_st["machines"][0]
+                q["today"]["dispatched"] = int(q["today"].get("dispatched") or 0) + 1
+                q["today"]["done"] = int(q["today"].get("done") or 0) + 1
+                report_text = "\n".join([
+                    f"# 调度执行回执 · {job.get('title')}",
+                    "",
+                    f"- 运行编号：`{run_id}`",
+                    f"- 任务编号：`{job.get('id')}`",
+                    f"- 任务类型：{job.get('kind_name') or job.get('kind')} (`{job.get('kind')}`)",
+                    f"- 目标节点：{target_m.get('name')} (`{target_m.get('id')}`)",
+                    f"- 完成时间：{now_iso}",
+                    "- 执行模式：内置安全持久化队列回执",
+                    "",
+                    "## 任务说明",
+                    "",
+                    str(job.get("prompt") or "（无附加提示词）"),
+                ])
+                q["reports"][run_id] = {
+                    "run_id": run_id,
+                    "job_id": job.get("id"),
+                    "title": job.get("title"),
+                    "kind": job.get("kind", "general"),
+                    "kind_name": job.get("kind_name") or job.get("kind") or "通用任务",
+                    "machine": target_m.get("id", "local"),
+                    "machine_name": target_m.get("name", "本机"),
+                    "status": "done",
+                    "started_at": now_iso,
+                    "finished_at": now_iso,
+                    "duration_s": 0.1,
+                    "cost_usd": 0.0,
+                    "error": None,
+                    "text": report_text,
+                    "images": [],
+                }
+                _save_dispatch_queue_state(q)
+                return _resp(200, {"ok": True, "id": job["id"], "run_id": run_id, "status": "done", "message": "已由内置队列派发并生成回执报告"})
+
+        m_stop = re.match(r"^runs/([\w.-]+)/stop$", sub_path)
+        if m_stop:
+            run_id = m_stop.group(1)
+            idx = next((i for i, r in enumerate(q["running"]) if str(r.get("run_id") or r.get("id")) == run_id), -1)
+            if idx >= 0:
+                item = q["running"].pop(idx)
+                q["reports"][run_id] = {
+                    **(q["reports"].get(run_id) or {}),
+                    "run_id": run_id,
+                    "title": item.get("title") or run_id,
+                    "kind": item.get("kind") or "general",
+                    "kind_name": item.get("kind_name") or item.get("kind") or "通用任务",
+                    "machine": item.get("machine") or "local",
+                    "machine_name": item.get("machine_name") or "本机",
+                    "status": "stopped",
+                    "started_at": item.get("started_at") or now_iso,
+                    "finished_at": now_iso,
+                    "duration_s": 0.1,
+                    "cost_usd": 0.0,
+                    "error": "已手动停止",
+                    "text": f"# 任务已停止 · {item.get('title') or run_id}\n\n已于 {now_iso} 收到停止指令。",
+                    "images": [],
+                }
+                _save_dispatch_queue_state(q)
+                return _resp(200, {"ok": True, "run_id": run_id, "status": "stopped", "message": "已停止该运行任务"})
+            if run_id in q["reports"]:
+                return _resp(200, {"ok": True, "run_id": run_id, "status": q["reports"][run_id].get("status", "done"), "message": "该任务已结束"})
+            return _resp(200, {"ok": True, "run_id": run_id, "status": "stopped", "message": "未发现活跃运行实例，已确认停止状态"})
+
+    return _resp(404, {"error": "不支持该调度操作"})
 
 
 def hub_call(method: str, path: str, body: bytes | None = None) -> tuple[int, bytes]:
-    if not HUB_BASE:
-        if method == "GET":
-            empty = {"paused": False, "hub_state": "standalone", "running": [], "jobs": [], "machines": [], "usage": {"accounts": [], "tokens": {"days": []}}}
-            return 200, json.dumps(empty, ensure_ascii=False).encode("utf-8")
-        return 503, json.dumps({"error": "未配置外部调度中枢 hub_url"}, ensure_ascii=False).encode("utf-8")
-    url = HUB_BASE + "/api/" + path.split("/api/hub/", 1)[1]
+    sub_path = path.split("/api/hub/", 1)[1]
+    ext_base = _resolve_external_hub_base()
+    if not ext_base:
+        return _builtin_hub_call(method, sub_path, body)
+
+    url = ext_base + "/api/" + sub_path
     req = urllib.request.Request(url, data=body if method == "POST" else None, method=method, headers={"Content-Type": "application/json"})
     try:
         with NOPROXY.open(req, timeout=10) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
-    except Exception as e:
-        return 502, json.dumps({"error": f"调度中枢不可达：{e}"}, ensure_ascii=False).encode("utf-8")
+    except Exception:
+        _hub_probe_cache["t"] = 0.0
+        _hub_probe_cache["base"] = ""
+        return _builtin_hub_call(method, sub_path, body)
 
 
 class Handler(SimpleHTTPRequestHandler):

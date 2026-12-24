@@ -1,17 +1,17 @@
 name: Feature Request
-description: Propose a new AI client collector, Wrapped card theme, Liquid Glass module, or workflow enhancement
+description: Propose a multi-host probe, Liquid Glass module, workbench theme, or local agent collector
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: dropdown
     id: area
     attributes:
-      label: Target Pillar
+      label: Target Layer
       options:
-        - "ai-token-ledger (New AI Client Collector / Pricing / Card Style)"
-        - "palimpsest/chat-recall (Memory Search / Recall Wrapped / MCP & Skill)"
-        - "agy-suite (3-Pane Web Workbench / Theme / Mobile PWA)"
         - "ai-town (SymHost Cockpit iOS 26 / Dynamic Island / Multi-Host Fleet)"
+        - "agy-suite (3-Pane Web Workbench / Theme / Mobile PWA)"
+        - "palimpsest/chat-recall (SQLite FTS5 Memory Search / Skill)"
+        - "ai-token-ledger (New AI Client Collector / Pricing)"
         - "Cross-Module / New Integration"
     validations:
       required: true
@@ -21,7 +21,7 @@ body:
     attributes:
       label: Problem or Workflow Friction
       description: What local AI workflow problem does this solve?
-      placeholder: "I use Windsurf / Cline alongside Claude Code and want its local session JSONL included in the 9D ledger reconciliation..."
+      placeholder: "I run an additional local coding CLI alongside Claude Code and want its session transcripts indexed..."
     validations:
       required: true
 

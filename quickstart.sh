@@ -16,7 +16,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./quickstart.sh [0-5] [--lang en|zh]"
+      echo "Usage: ./quickstart.sh [0-4] [--lang en|zh]"
       exit 0
       ;;
     *)
@@ -45,9 +45,9 @@ is_zh() { [[ "$UI_LANG" == "zh" ]]; }
 
 echo "=========================================================="
 if is_zh; then
-  echo "  SymHost · 个人 AI 系统快速体验与启动向导"
+  echo "  SymHost · 全终端个人 AI 算力系统启动向导"
 else
-  echo "  SymHost · Personal AI Stack Quickstart Wizard"
+  echo "  SymHost · Personal AI Compute System Quickstart"
 fi
 echo "=========================================================="
 
@@ -105,12 +105,11 @@ if is_zh; then
   echo "  - Python : ${PYTHON_BIN:-未检测到 Python 3.9+}"
   echo "  - Node.js: ${NODE_BIN:-未检测到 Node.js 18+}"
   echo ""
-  echo "请选择要立即体验或启动的模块："
-  echo "  [1] Token 账单与算力曲线看板 (零依赖 · 空机自动启用示例演示数据)"
-  echo "  [2] 留白记忆检索库 chat-recall (零依赖 · 无侵入本地会话索引与统计)"
-  echo "  [3] AGY Web 三栏网页工作台 (:8889 · 支持桌面/手机全屏 PWA 与三套主题)"
-  echo "  [4] SymHost Cockpit 桌面总控台 + 同步网关 (:8880 + :8886 本机免密直进)"
-  echo "  [5] 命令行打印本机全平台 AI Token 累计账单摘要 (空机自动展示示例账单)"
+  echo "请选择要启动的模块："
+  echo "  [1] SymHost Cockpit 桌面多机总控台 + 同步网关 (:8880 + :8886 本机免密直进)"
+  echo "  [2] AGY Web 三栏并发工作台 (:8889 · 桌面/移动全屏 PWA 与三套主题)"
+  echo "  [3] chat-recall 本地跨工具毫秒记忆库 (零依赖 SQLite FTS5 会话同步与检索)"
+  echo "  [4] 本地算力用量统计看板 (:8795 · 空机自动启用示例数据)"
   echo "  [0] 退出"
 else
   echo "Environment Check:"
@@ -118,20 +117,19 @@ else
   echo "  - Node.js: ${NODE_BIN:-Node.js 18+ not found}"
   echo ""
   echo "Select a module to launch:"
-  echo "  [1] AI Token Ledger Web Dashboard (Zero-dep · Auto-loads demo data on clean machines)"
-  echo "  [2] Palimpsest chat-recall Memory Index (Zero-dep · Non-intrusive local index & stats)"
-  echo "  [3] AGY Web 3-Column Workspace (:8889 · Desktop/Mobile PWA & 3 Theme Presets)"
-  echo "  [4] SymHost Cockpit Console + Sync Gateway (:8880 + :8886 · Passwordless on localhost)"
-  echo "  [5] Print CLI Token Usage Summary (Auto-loads demo summary on clean machines)"
+  echo "  [1] SymHost Cockpit Fleet Console + Sync Gateway (:8880 + :8886 · Passwordless on localhost)"
+  echo "  [2] AGY Web 3-Pane Concurrent Workbench (:8889 · Desktop/Mobile PWA & 3 Themes)"
+  echo "  [3] chat-recall Local Cross-Agent Memory (Zero-dep SQLite FTS5 sync & search)"
+  echo "  [4] Local Compute Throughput Ledger (:8795 · Auto-loads demo data on clean machines)"
   echo "  [0] Exit"
 fi
 echo ""
 
 if [[ -z "$CHOICE" ]]; then
   if is_zh; then
-    read -r -p "请输入数字 [1-5, 默认 1]: " CHOICE || true
+    read -r -p "请输入数字 [1-4, 默认 1]: " CHOICE || true
   else
-    read -r -p "Enter choice [1-5, default 1]: " CHOICE || true
+    read -r -p "Enter choice [1-4, default 1]: " CHOICE || true
   fi
   CHOICE="${CHOICE:-1}"
 fi
@@ -185,25 +183,39 @@ require_node() {
 case "$CHOICE" in
   1)
     require_python
-    PORT="${TOKEN_LEDGER_PORT:-8795}"
-    DEMO_ARGS=()
-    if ! has_local_tokens; then
-      DEMO_ARGS=(--demo)
-      if is_zh; then
-        echo "[提示] 本机尚未检出历史 AI 会话日志，已自动启用 --demo 示例数据。"
-      else
-        echo "[Info] No local AI session logs detected yet — enabling --demo sample data."
-      fi
-    fi
-    if is_zh; then
-      echo "正在启动 AI Token 账单看板 -> http://127.0.0.1:${PORT} (按 Ctrl+C 停止)"
+    require_node
+    if [[ -x "$ROOT_DIR/ai-town/start.sh" ]]; then
+      exec bash "$ROOT_DIR/ai-town/start.sh"
     else
-      echo "Starting AI Token Ledger Web Dashboard -> http://127.0.0.1:${PORT} (Press Ctrl+C to stop)"
+      if is_zh; then
+        echo "正在启动 SymHost Cockpit 桌面总控台 (:8880) 与同步网关 (:8886)..."
+      else
+        echo "Starting SymHost Cockpit Console (:8880) & Sync Gateway (:8886)..."
+      fi
+      "$PYTHON_BIN" "$ROOT_DIR/ai-town/web-console/server.py" 8880 &
+      WEB_PID=$!
+      trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT INT TERM
+      (sleep 1.5 && open_url "http://127.0.0.1:8886") &
+      cd "$ROOT_DIR/ai-town/gateway"
+      exec "$NODE_BIN" gate.mjs
     fi
-    (sleep 1.2 && open_url "http://127.0.0.1:${PORT}") &
-    exec "$PYTHON_BIN" "$ROOT_DIR/ai-token-ledger/token_ledger.py" web --port "$PORT" ${DEMO_ARGS[@]+"${DEMO_ARGS[@]}"}
     ;;
   2)
+    require_node
+    cd "$ROOT_DIR/agy-suite/agy-web"
+    if [[ ! -f ".env" ]]; then
+      bash ./setup.sh --non-interactive
+    fi
+    PORT="${AGY_PORT:-8889}"
+    if is_zh; then
+      echo "正在启动 AGY Web 三栏并发工作台 -> http://127.0.0.1:${PORT} (按 Ctrl+C 停止)"
+    else
+      echo "Starting AGY Web 3-Pane Workbench -> http://127.0.0.1:${PORT} (Press Ctrl+C to stop)"
+    fi
+    (sleep 1.2 && open_url "http://127.0.0.1:${PORT}") &
+    exec "$NODE_BIN" "$ROOT_DIR/agy-suite/agy-web/server.js"
+    ;;
+  3)
     require_python
     if is_zh; then
       echo "正在执行无侵入本地会话索引与统计（不会修改任何全局 Agent 配置文件）..."
@@ -235,52 +247,25 @@ case "$CHOICE" in
       echo "  \"$PYTHON_BIN\" \"$ROOT_DIR/palimpsest/chat-recall/recall.py\" search \"keyword\""
     fi
     ;;
-  3)
-    require_node
-    cd "$ROOT_DIR/agy-suite/agy-web"
-    if [[ ! -f ".env" ]]; then
-      bash ./setup.sh --non-interactive
-    fi
-    PORT="${AGY_PORT:-8889}"
-    if is_zh; then
-      echo "正在启动 AGY Web 三栏网页工作台 -> http://127.0.0.1:${PORT} (按 Ctrl+C 停止)"
-    else
-      echo "Starting AGY Web 3-Column Workspace -> http://127.0.0.1:${PORT} (Press Ctrl+C to stop)"
-    fi
-    (sleep 1.2 && open_url "http://127.0.0.1:${PORT}") &
-    exec "$NODE_BIN" "$ROOT_DIR/agy-suite/agy-web/server.js"
-    ;;
   4)
     require_python
-    require_node
-    if [[ -x "$ROOT_DIR/ai-town/start.sh" ]]; then
-      exec bash "$ROOT_DIR/ai-town/start.sh"
-    else
-      if is_zh; then
-        echo "正在启动 SymHost Cockpit 桌面总控台 (:8880) 与同步网关 (:8886)..."
-      else
-        echo "Starting SymHost Cockpit Console (:8880) & Sync Gateway (:8886)..."
-      fi
-      "$PYTHON_BIN" "$ROOT_DIR/ai-town/web-console/server.py" 8880 &
-      WEB_PID=$!
-      trap 'kill "$WEB_PID" 2>/dev/null || true' EXIT INT TERM
-      (sleep 1.5 && open_url "http://127.0.0.1:8886") &
-      cd "$ROOT_DIR/ai-town/gateway"
-      exec "$NODE_BIN" gate.mjs
-    fi
-    ;;
-  5)
-    require_python
+    PORT="${TOKEN_LEDGER_PORT:-8795}"
+    DEMO_ARGS=()
     if ! has_local_tokens; then
+      DEMO_ARGS=(--demo)
       if is_zh; then
-        echo "[提示] 本机尚未检出历史 AI 会话日志，以下展示内置示例账单 (--demo)："
+        echo "[提示] 本机尚未检出历史 AI 会话日志，已自动启用 --demo 示例数据。"
       else
-        echo "[Info] No local AI session logs detected yet — displaying built-in sample ledger (--demo):"
+        echo "[Info] No local AI session logs detected yet — enabling --demo sample data."
       fi
-      exec "$PYTHON_BIN" "$ROOT_DIR/ai-token-ledger/token_ledger.py" summary --period all --demo
-    else
-      exec "$PYTHON_BIN" "$ROOT_DIR/ai-token-ledger/token_ledger.py" summary --period all
     fi
+    if is_zh; then
+      echo "正在启动本地算力用量统计看板 -> http://127.0.0.1:${PORT} (按 Ctrl+C 停止)"
+    else
+      echo "Starting Local Compute Throughput Ledger -> http://127.0.0.1:${PORT} (Press Ctrl+C to stop)"
+    fi
+    (sleep 1.2 && open_url "http://127.0.0.1:${PORT}") &
+    exec "$PYTHON_BIN" "$ROOT_DIR/ai-token-ledger/token_ledger.py" web --port "$PORT" ${DEMO_ARGS[@]+"${DEMO_ARGS[@]}"}
     ;;
   0)
     exit 0

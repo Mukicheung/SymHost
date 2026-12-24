@@ -2,13 +2,13 @@
 
 Describe what this PR changes and why.
 
-## Affected Pillar(s)
+## Affected Layer(s)
 
-- [ ] `ai-token-ledger/` (Token Ledger & 2026 Wrapped Card)
-- [ ] `palimpsest/chat-recall/` (Cross-Agent SQLite FTS5 Memory)
-- [ ] `agy-suite/` (3-Pane Web Workbench & Themes)
-- [ ] `ai-town/` (SymHost Cockpit: iOS 26 / Gateway / Console)
-- [ ] Documentation / Community / Playground
+- [ ] `ai-town/` (SymHost Cockpit: Multi-Host Console / Sync Gateway / iOS 26 Client)
+- [ ] `agy-suite/` (AGY Web 3-Pane Workbench / Themes / macOS Localization)
+- [ ] `palimpsest/` (SQLite FTS5 Cross-Agent Memory / Archive Platform)
+- [ ] `ai-token-ledger/` (Local Compute Throughput Meter)
+- [ ] Documentation / Quickstart
 
 ## Verification & Zero-Dependency Checklist
 
