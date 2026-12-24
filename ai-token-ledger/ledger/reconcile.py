@@ -5,23 +5,29 @@ import copy
 import datetime as dt
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from collectors import CollectorResult, DEFAULT_TZ
 from collectors.antigravity import collect_antigravity
 from collectors.claude_code import collect_claude_code
 from collectors.codex_cli import collect_codex_cli
+from collectors.cursor_windsurf import collect_cursor_windsurf
 from collectors.ssh_fleet import collect_remote_hosts, load_hosts_config
 from collectors.sub2api_pg import collect_sub2api_pg
+from collectors.web_exports import collect_web_exports
 from ledger.demo_data import build_demo_results
-from ledger.pricing import PricingEngine
+from ledger.pricing import MILLION, PricingEngine
 
 SOURCE_LABELS = {
     "antigravity": "Google Antigravity",
     "claude_code": "Claude Code",
     "codex_cli": "OpenAI Codex CLI",
+    "cursor_ide": "Cursor / Windsurf",
+    "web_chat_import": "Web Chat Export",
     "sub2api_pg": "Sub2API Gateway",
 }
+
+OPTIONAL_SOURCES = ("sub2api_pg", "cursor_ide", "web_chat_import")
 
 VENDOR_ORDER = ("Anthropic", "Google", "OpenAI", "Open-Source", "Other")
 
@@ -89,12 +95,50 @@ def format_zh_tokens(n: int, *, short: bool = True) -> str:
     return f"{n:,}"
 
 
+def format_en_tokens(n: int) -> str:
+    abs_n = abs(int(n))
+    if abs_n >= 1_000_000_000:
+        val = n / 1_000_000_000.0
+        return f"{val:,.1f}B" if abs(val) >= 100 else f"{val:,.2f}B"
+    if abs_n >= 1_000_000:
+        val = n / 1_000_000.0
+        return f"{val:,.0f}M" if abs(val) >= 100 else f"{val:,.1f}M"
+    if abs_n >= 1_000:
+        val = n / 1_000.0
+        return f"{val:,.0f}K" if abs(val) >= 100 else f"{val:,.1f}K"
+    return f"{int(n):,}"
+
+
 def _round_usd(d: Decimal) -> float:
     return float(round(d, 4))
 
 
 def _round_cny(d: Decimal, rate: Decimal) -> float:
     return float(round(d * rate, 2))
+
+
+def _new_source_entry(src_key: str, src_label: str, available: bool = False) -> dict[str, Any]:
+    return {
+        "source": src_key,
+        "label": src_label,
+        "available": available,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_write_tokens": 0,
+        "cache_write_5m_tokens": 0,
+        "cache_write_1h_tokens": 0,
+        "cache_read_tokens": 0,
+        "total_tokens": 0,
+        "exact_tokens": 0,
+        "estimated_tokens": 0,
+        "is_estimated": False,
+        "requests": 0,
+        "sessions_count": 0,
+        "skipped_gateway_sessions": 0,
+        "deduplicated_records": 0,
+        "files_scanned": 0,
+        "cost_usd_dec": Decimal("0"),
+    }
 
 
 def aggregate_results(
@@ -128,7 +172,10 @@ def aggregate_results(
     tot_cw5 = 0
     tot_cw1 = 0
     tot_cr = 0
+    tot_exact = 0
+    tot_estimated = 0
     tot_reqs = 0
+    cache_saved_dec = Decimal("0")
 
     g_cost = {
         "input": Decimal("0"),
@@ -138,26 +185,10 @@ def aggregate_results(
         "total": Decimal("0"),
     }
 
-    source_map: dict[str, dict[str, Any]] = {}
-    for src_key, src_label in SOURCE_LABELS.items():
-        source_map[src_key] = {
-            "source": src_key,
-            "label": src_label,
-            "available": False,
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "cache_write_tokens": 0,
-            "cache_write_5m_tokens": 0,
-            "cache_write_1h_tokens": 0,
-            "cache_read_tokens": 0,
-            "total_tokens": 0,
-            "requests": 0,
-            "sessions_count": 0,
-            "skipped_gateway_sessions": 0,
-            "deduplicated_records": 0,
-            "files_scanned": 0,
-            "cost_usd_dec": Decimal("0"),
-        }
+    source_map: dict[str, dict[str, Any]] = {
+        src_key: _new_source_entry(src_key, src_label, False)
+        for src_key, src_label in SOURCE_LABELS.items()
+    }
 
     vendor_map: dict[str, dict[str, Any]] = {
         v: {
@@ -185,24 +216,7 @@ def aggregate_results(
     for cr in results:
         sm = source_map.setdefault(
             cr.source,
-            {
-                "source": cr.source,
-                "label": SOURCE_LABELS.get(cr.source, cr.source),
-                "available": cr.available,
-                "input_tokens": 0,
-                "output_tokens": 0,
-                "cache_write_tokens": 0,
-                "cache_write_5m_tokens": 0,
-                "cache_write_1h_tokens": 0,
-                "cache_read_tokens": 0,
-                "total_tokens": 0,
-                "requests": 0,
-                "sessions_count": 0,
-                "skipped_gateway_sessions": 0,
-                "deduplicated_records": 0,
-                "files_scanned": 0,
-                "cost_usd_dec": Decimal("0"),
-            },
+            _new_source_entry(cr.source, SOURCE_LABELS.get(cr.source, cr.source), cr.available),
         )
         sm["available"] = sm["available"] or cr.available
         sm["skipped_gateway_sessions"] += cr.skipped_gateway_sessions
@@ -227,6 +241,13 @@ def aggregate_results(
             if not m_rate.priced:
                 unpriced_models.add(ev.model)
 
+            if ev.cache_read_tokens > 0 and m_rate.input_per_1m > m_rate.cache_read_per_1m:
+                cache_saved_dec += (
+                    Decimal(ev.cache_read_tokens)
+                    * (m_rate.input_per_1m - m_rate.cache_read_per_1m)
+                    / MILLION
+                )
+
             vendor = m_rate.vendor if m_rate.vendor in vendor_map else "Other"
             cw = ev.cache_write_tokens
 
@@ -235,6 +256,12 @@ def aggregate_results(
             tot_cw5 += ev.cache_write_5m_tokens
             tot_cw1 += ev.cache_write_1h_tokens
             tot_cr += ev.cache_read_tokens
+            if ev.is_estimated:
+                tot_estimated += ev_tot
+                sm["estimated_tokens"] += ev_tot
+            else:
+                tot_exact += ev_tot
+                sm["exact_tokens"] += ev_tot
             tot_reqs += ev.requests
             for bk in ("input", "output", "cache_write", "cache_read", "total"):
                 g_cost[bk] += b_cost[bk]
@@ -271,6 +298,7 @@ def aggregate_results(
                     "cache_write_tokens": 0,
                     "cache_read_tokens": 0,
                     "total_tokens": 0,
+                    "estimated_tokens": 0,
                     "requests": 0,
                     "cost_usd_dec": Decimal("0"),
                 },
@@ -280,6 +308,8 @@ def aggregate_results(
             mm["cache_write_tokens"] += cw
             mm["cache_read_tokens"] += ev.cache_read_tokens
             mm["total_tokens"] += ev_tot
+            if ev.is_estimated:
+                mm["estimated_tokens"] += ev_tot
             mm["requests"] += ev.requests
             mm["cost_usd_dec"] += b_cost["total"]
 
@@ -353,6 +383,9 @@ def aggregate_results(
         c_dec = s.pop("cost_usd_dec")
         total_skipped_gw += s["skipped_gateway_sessions"]
         total_dedup_records += s["deduplicated_records"]
+        s["is_estimated"] = bool(
+            s["estimated_tokens"] > 0 or s["source"] in ("cursor_ide", "web_chat_import")
+        )
         s["share_pct"] = _pct_tokens(s["total_tokens"])
         s["cost_usd"] = _round_usd(c_dec)
         s["cost_cny"] = _round_cny(c_dec, rate)
@@ -379,6 +412,7 @@ def aggregate_results(
     models_out: list[dict[str, Any]] = []
     for m in models_raw:
         c_dec = m.pop("cost_usd_dec")
+        m["is_estimated"] = bool(m["estimated_tokens"] > 0 and m["estimated_tokens"] == m["total_tokens"])
         m["share_pct"] = _pct_tokens(m["total_tokens"])
         m["cost_usd"] = _round_usd(c_dec)
         m["cost_cny"] = _round_cny(c_dec, rate)
@@ -440,7 +474,7 @@ def aggregate_results(
         hosts_out.append(h)
 
     report: dict[str, Any] = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "is_demo": bool(is_demo),
         "generated_at": now_iso,
         "period": period,
@@ -454,6 +488,9 @@ def aggregate_results(
         "totals": {
             "total_tokens": tot_tokens,
             "total_tokens_zh": format_zh_tokens(tot_tokens, short=True),
+            "total_tokens_en": format_en_tokens(tot_tokens),
+            "exact_tokens": tot_exact,
+            "estimated_tokens": tot_estimated,
             "input_tokens": tot_in,
             "output_tokens": tot_out,
             "cache_write_tokens": tot_cw,
@@ -461,6 +498,8 @@ def aggregate_results(
             "cache_write_1h_tokens": tot_cw1,
             "cache_read_tokens": tot_cr,
             "cache_hit_rate_pct": cache_hit_rate,
+            "cache_saved_usd": _round_usd(cache_saved_dec),
+            "cache_saved_cny": _round_cny(cache_saved_dec, rate),
             "requests": tot_reqs,
             "sessions_count": sum(s["sessions_count"] for s in sources_out),
             "skipped_gateway_sessions": total_skipped_gw,
@@ -505,6 +544,10 @@ def verify_reconciliation(report: dict[str, Any]) -> dict[str, Any]:
         - int(tot["cache_write_tokens"])
     )
 
+    exact_est_diff = 0
+    if "exact_tokens" in tot and "estimated_tokens" in tot:
+        exact_est_diff = int(tot["exact_tokens"]) + int(tot["estimated_tokens"]) - total_tokens
+
     per_source_bucket_diffs = 0
     for s in report["sources"]:
         s_sum = (
@@ -545,6 +588,7 @@ def verify_reconciliation(report: dict[str, Any]) -> dict[str, Any]:
     checks = {
         "bucket_diff": bucket_diff,
         "cache_write_sub_diff": cw_sub_diff,
+        "exact_vs_estimated_diff": exact_est_diff,
         "per_source_bucket_diffs": per_source_bucket_diffs,
         "source_diff": source_diff,
         "source_bucket_diffs": abs(source_in_diff) + abs(source_out_diff) + abs(source_cw_diff) + abs(source_cr_diff),
@@ -583,6 +627,10 @@ def collect_and_reconcile(
     antigravity_dir: Path | str | None = None,
     claude_dir: Path | str | None = None,
     codex_dir: Path | str | None = None,
+    cursor_dir: Path | str | None = None,
+    windsurf_dir: Path | str | None = None,
+    import_json_paths: Sequence[Path | str] | Path | str | None = None,
+    extra_results: Sequence[CollectorResult] | None = None,
     include_codex_sqlite: bool = True,
     pg_dsn: str | None = None,
     sub2api_config: Path | str | None = None,
@@ -602,6 +650,8 @@ def collect_and_reconcile(
 
     if demo:
         results = build_demo_results(start_dt=start_dt, end_dt=end_dt, now=now, tz=tz)
+        if extra_results:
+            results.extend(extra_results)
         report = aggregate_results(
             results,
             pricing,
@@ -620,6 +670,16 @@ def collect_and_reconcile(
     hosts_cfg = load_hosts_config(hosts_path)
     include_local = True if not hosts_cfg else bool(hosts_cfg.get("include_local", True))
     local_label = (hosts_cfg or {}).get("local_label") or None
+
+    # When all 3 core directories are explicitly overridden (e.g. isolated unit test sandboxes),
+    # do not implicitly probe the user's real ~/Library/Application Support/Cursor unless requested.
+    isolated_sandbox = (
+        antigravity_dir is not None
+        and claude_dir is not None
+        and codex_dir is not None
+        and cursor_dir is None
+        and windsurf_dir is None
+    )
 
     results = []
 
@@ -664,6 +724,53 @@ def collect_and_reconcile(
                 host_label=local_label,
             )
         )
+        results.append(
+            collect_cursor_windsurf(
+                cursor_dir=cursor_dir,
+                windsurf_dir=windsurf_dir,
+                start_dt=start_dt,
+                end_dt=end_dt,
+                tz=tz,
+                host_label=local_label,
+                allow_default_home_probe=not isolated_sandbox,
+            )
+        )
+
+    if import_json_paths:
+        results.append(
+            collect_web_exports(
+                import_json_paths,
+                start_dt=start_dt,
+                end_dt=end_dt,
+                tz=tz,
+                host_label=local_label,
+            )
+        )
+
+    if extra_results:
+        for extra in extra_results:
+            filtered_events = []
+            for ev in extra.events:
+                try:
+                    ev_dt = dt.datetime.fromisoformat(ev.timestamp_iso)
+                except ValueError:
+                    continue
+                if start_dt is not None and ev_dt < start_dt:
+                    continue
+                if end_dt is not None and ev_dt >= end_dt:
+                    continue
+                filtered_events.append(ev)
+            results.append(
+                CollectorResult(
+                    source=extra.source,
+                    available=extra.available,
+                    events=filtered_events,
+                    counted_sessions={ev.session_id for ev in filtered_events if ev.session_id},
+                    deduplicated_records=extra.deduplicated_records,
+                    files_scanned=extra.files_scanned,
+                    diagnostics=extra.diagnostics,
+                )
+            )
 
     remote_results, fleet_statuses = collect_remote_hosts(
         hosts_cfg,

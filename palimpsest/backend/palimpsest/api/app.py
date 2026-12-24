@@ -15,7 +15,7 @@ from sqlalchemy import and_, delete, func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, defer, sessionmaker
 
-from palimpsest.adapters.authorship import OWNER_AUTHORSHIP_KINDS, is_owner_authorship
+from palimpsest.adapters.authorship import NON_OWNER_AUTHORSHIP_KINDS, is_owner_authorship
 from palimpsest.api.schemas import DraftOut, MessageOut, RevisionIn
 from palimpsest.core.config import Settings, get_settings
 from palimpsest.db.models import (
@@ -283,7 +283,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             .where(
                 Message.day_shanghai.is_not(None),
                 Message.excluded_from_diary.is_(False),
-                Message.authorship_kind.in_(OWNER_AUTHORSHIP_KINDS),
+                Message.authorship_kind.is_not(None),
+                Message.authorship_kind.not_in(NON_OWNER_AUTHORSHIP_KINDS),
             )
             .group_by(Message.day_shanghai)
             .order_by(Message.day_shanghai.desc())
@@ -411,7 +412,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         valid_ids = set(db.scalars(
             select(EvidenceItem.id).join(Message, Message.id == EvidenceItem.message_id).where(
                 EvidenceItem.id.in_(revision.evidence_ids), EvidenceItem.invalidated_at.is_(None),
-                Message.authorship_kind.in_(OWNER_AUTHORSHIP_KINDS),
+                Message.authorship_kind.is_not(None),
+                Message.authorship_kind.not_in(NON_OWNER_AUTHORSHIP_KINDS),
                 Message.excluded_from_diary.is_(False),
             )
         ))

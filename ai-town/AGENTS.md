@@ -1,6 +1,6 @@
-# AGENTS.md · AI 小镇模块化架构与 AI 改装指南
+# AGENTS.md · SymHost Cockpit 模块化架构与 AI 改装指南
 
-本文档面向 AI 编程智能体（Google Antigravity、Claude Code、Codex CLI 等）与开发者，说明仓库完整模块地图，以及如何在 3 步之内将 iOS 客户端中间的业务面板（默认「本地视频时间轴审片仓」）替换为任意自定义工作流面板。
+本文档面向 AI 编程智能体（Google Antigravity、Claude Code、Codex CLI 等）与开发者，说明 SymHost Cockpit（`ai-town`）完整模块地图，以及如何在 3 步之内将 iOS 客户端中间的可插拔业务舱（默认「本地时间轴审阅仓」）替换为任意自定义开发或业务工作流面板。
 
 ## 一、仓库模块地图
 

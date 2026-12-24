@@ -1,15 +1,32 @@
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from palimpsest.adapters.base import TOOL_BLOCK_TYPES, strip_instruction_wrappers
 
 PRIMARY_AUTHORSHIP_KIND = "primary_user"
-LEGACY_OWNER_AUTHORSHIP_KIND = "muki"
-OWNER_AUTHORSHIP_KINDS = (PRIMARY_AUTHORSHIP_KIND, LEGACY_OWNER_AUTHORSHIP_KIND)
+NON_OWNER_AUTHORSHIP_KINDS = frozenset(
+    {
+        "assistant",
+        "tool",
+        "system",
+        "context_restore",
+        "instruction_echo",
+        "agent_task_brief",
+        "hook_constraint",
+        "uncertain",
+        "unknown",
+    }
+)
+_LEGACY_OWNER_ALIASES = tuple(
+    item.strip()
+    for item in os.getenv("PALIMPSEST_LEGACY_OWNER_KINDS", "owner,legacy_owner").split(",")
+    if item.strip() and item.strip() != PRIMARY_AUTHORSHIP_KIND
+)
+OWNER_AUTHORSHIP_KINDS = (PRIMARY_AUTHORSHIP_KIND, *_LEGACY_OWNER_ALIASES)
 
 CURRENT_TIME_PREFIX_RE = re.compile(r"^\s*\[当前时间[:：][^\]]+\]\s*", re.MULTILINE)
 AGENT_FILE_RE = re.compile(r"^agent-[A-Za-z0-9_-]+\.jsonl(?:\..*)?$")
@@ -106,8 +123,17 @@ class AuthorshipClassification:
     uncertainty: dict[str, Any] = field(default_factory=dict)
 
 
+def normalize_authorship_kind(kind: str | None) -> str:
+    raw = (kind or "").strip()
+    if not raw:
+        return "unknown"
+    if raw in NON_OWNER_AUTHORSHIP_KINDS:
+        return raw
+    return PRIMARY_AUTHORSHIP_KIND
+
+
 def is_owner_authorship(kind: str | None) -> bool:
-    return bool(kind and kind in OWNER_AUTHORSHIP_KINDS)
+    return bool(kind and normalize_authorship_kind(kind) == PRIMARY_AUTHORSHIP_KIND)
 
 
 def strip_bridge_timestamp(text: str) -> str:
@@ -150,13 +176,18 @@ def _has_any(text: str, markers: tuple[str, ...]) -> bool:
     return any(marker in (text or "") for marker in markers)
 
 
+def _split_source_path_parts(source_path: str) -> list[str]:
+    return [part for part in re.split(r"[\\/]+", source_path or "") if part]
+
+
 def _source_is_agent_task(source_path: str) -> bool:
-    name = Path(source_path or "").name
+    parts = _split_source_path_parts(source_path)
+    name = parts[-1] if parts else ""
     return bool(AGENT_FILE_RE.match(name))
 
 
 def _source_is_automation_session(source_path: str) -> bool:
-    return any(AUTOMATION_SESSION_DIR_RE.search(part) for part in Path(source_path or "").parts)
+    return any(AUTOMATION_SESSION_DIR_RE.search(part) for part in _split_source_path_parts(source_path))
 
 
 def _has_bridge_owner_shape(text: str) -> bool:

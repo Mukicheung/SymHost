@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI 小镇</title>
+<title>SymHost Cockpit · AI 小镇随身总控</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230071e3%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%225.5%22 fill=%22%23ffffff%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/v4/style.css">
 </head>
@@ -12,7 +12,7 @@
 <header class="nav" id="topbar">
   <div class="nav-in">
     <div class="brand">
-      <button class="brand-btn" data-nav="overview" type="button">AI 小镇</button>
+      <button class="brand-btn" data-nav="overview" type="button">SymHost Cockpit</button>
       <span class="brand-sub" id="topPulse">正在同步系统状态…</span>
     </div>
 
@@ -28,8 +28,10 @@
     <div class="nav-right">
       <button class="pill-search" id="searchTrigger" type="button" title="按 / 键快速搜索">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8L17 17"/></svg>
-        <span>搜索服务与端口 · /</span>
+        <span id="searchTriggerLabel">搜索 · /</span>
       </button>
+      <button class="pill-mode" id="demoModeBtn" type="button" hidden>演示数据</button>
+      <button class="pill-lang" id="langSwitchBtn" type="button">EN</button>
       <div class="hub-wrap" id="hubCapsule"></div>
     </div>
   </div>

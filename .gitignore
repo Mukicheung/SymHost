@@ -35,6 +35,10 @@ google-cookies.json
 *.db-wal
 *.sqlite*
 *.log
-data/
+/data/
+palimpsest/data/
+ai-town/data/
+!ai-town/ios/AITown/Data/
+!ai-town/ios/AITown/Data/**
 backups/
 _backup/

@@ -203,6 +203,35 @@ code {
   stroke-linecap: round;
 }
 
+.pill-mode,
+.pill-lang {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 980px;
+  border: 1px solid var(--divider);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color .18s, background .18s, color .18s;
+}
+.pill-mode:hover,
+.pill-lang:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.pill-mode.is-demo {
+  background: rgba(0, 113, 227, .09);
+  border-color: rgba(0, 113, 227, .26);
+  color: var(--blue);
+  font-weight: 600;
+}
+
 .hub-wrap {
   display: inline-flex;
   align-items: center;

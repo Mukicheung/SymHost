@@ -1,11 +1,30 @@
 ﻿Param(
-    [string]$Choice = ""
+    [string]$Choice = "",
+    [string]$Lang = ""
 )
 $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
+if ($Choice -eq "--lang" -and $Lang) {
+    $Choice = ""
+} elseif ($Choice -like "--lang=*") {
+    $Lang = $Choice.Substring(7)
+    $Choice = ""
+}
+
+$UiLang = "en"
+$RawLocale = if ($Lang) { $Lang } elseif ($env:SYMHOST_LANG) { $env:SYMHOST_LANG } elseif ($env:LANG) { $env:LANG } else { (Get-UICulture).Name }
+if ($RawLocale -and $RawLocale.ToLower().StartsWith("zh")) {
+    $UiLang = "zh"
+}
+$IsZh = ($UiLang -eq "zh")
+
 Write-Host "=========================================================="
-Write-Host "  SymHost · 个人 AI 系统一键体验与快速启动向导 (Windows)"
+if ($IsZh) {
+    Write-Host "  SymHost · 个人 AI 系统快速体验与启动向导 (Windows)"
+} else {
+    Write-Host "  SymHost · Personal AI Stack Quickstart Wizard (Windows)"
+}
 Write-Host "=========================================================="
 
 $PythonCmd = $null
@@ -27,66 +46,127 @@ $n = Get-Command "node" -ErrorAction SilentlyContinue
 if ($n) { $NodeCmd = $n.Source }
 
 Write-Host ""
-Write-Host "环境检测："
-Write-Host ("  - Python : " + $(if ($PythonCmd) { $PythonCmd } else { "未检测到 Python 3.9+ (可从 python.org 安装)" }))
-Write-Host ("  - Node.js: " + $(if ($NodeCmd) { $NodeCmd } else { "未检测到 Node.js 18+ (可从 nodejs.org 安装)" }))
-Write-Host ""
-Write-Host "请选择要立即体验或启动的模块："
-Write-Host "  [1] Token 账单与算力曲线看板 (零依赖 · 空机自动支持示例演示)"
-Write-Host "  [2] 留白记忆检索库 chat-recall (零依赖 · 一键建立本地索引并挂载 Agent 记忆技能)"
-Write-Host "  [3] 我们的 AGY 三栏网页工作台 (:8889 · 支持三套主题与手机全屏 PWA)"
-Write-Host "  [4] AI 小镇桌面日光总控台 (:8880)"
-Write-Host "  [5] 终端打印本机全平台 AI Token 累计账单摘要"
-Write-Host "  [0] 退出"
+if ($IsZh) {
+    Write-Host "环境检测："
+    Write-Host ("  - Python : " + $(if ($PythonCmd) { $PythonCmd } else { "未检测到 Python 3.9+ (可从 python.org 安装)" }))
+    Write-Host ("  - Node.js: " + $(if ($NodeCmd) { $NodeCmd } else { "未检测到 Node.js 18+ (可从 nodejs.org 安装)" }))
+    Write-Host ""
+    Write-Host "请选择要立即体验或启动的模块："
+    Write-Host "  [1] Token 账单与算力曲线看板 (零依赖 · 空机自动启用示例演示数据)"
+    Write-Host "  [2] 留白记忆检索库 chat-recall (零依赖 · 无侵入本地会话索引与统计)"
+    Write-Host "  [3] AGY Web 三栏网页工作台 (:8889 · 支持三套主题与手机全屏 PWA)"
+    Write-Host "  [4] SymHost Cockpit 桌面日光总控台 (:8880)"
+    Write-Host "  [5] 终端打印本机全平台 AI Token 累计账单摘要 (空机自动展示示例账单)"
+    Write-Host "  [0] 退出"
+} else {
+    Write-Host "Environment Check:"
+    Write-Host ("  - Python : " + $(if ($PythonCmd) { $PythonCmd } else { "Python 3.9+ not found (install from python.org)" }))
+    Write-Host ("  - Node.js: " + $(if ($NodeCmd) { $NodeCmd } else { "Node.js 18+ not found (install from nodejs.org)" }))
+    Write-Host ""
+    Write-Host "Select a module to launch:"
+    Write-Host "  [1] AI Token Ledger Web Dashboard (Zero-dep · Auto-loads demo data on clean machines)"
+    Write-Host "  [2] Palimpsest chat-recall Memory Index (Zero-dep · Non-intrusive local index & stats)"
+    Write-Host "  [3] AGY Web 3-Column Workspace (:8889 · Desktop/Mobile PWA & 3 Theme Presets)"
+    Write-Host "  [4] SymHost Cockpit Desktop Console (:8880)"
+    Write-Host "  [5] Print CLI Token Usage Summary (Auto-loads demo summary on clean machines)"
+    Write-Host "  [0] Exit"
+}
 Write-Host ""
 
 if ([string]::IsNullOrWhiteSpace($Choice)) {
-    $Choice = Read-Host "请输入数字 [1-5, 默认 1]"
+    $PromptText = if ($IsZh) { "请输入数字 [1-5, 默认 1]" } else { "Enter choice [1-5, default 1]" }
+    $Choice = Read-Host $PromptText
     if ([string]::IsNullOrWhiteSpace($Choice)) { $Choice = "1" }
+}
+
+function Test-HasLocalTokens {
+    param([string]$Py)
+    try {
+        $LedgerPy = Join-Path $RootDir "ai-token-ledger\token_ledger.py"
+        $JsonOut = & $Py $LedgerPy json --period all 2>$null
+        if (-not $JsonOut) { return $false }
+        $Parsed = ($JsonOut -join "`n") | ConvertFrom-Json
+        $Tot = 0
+        if ($null -ne $Parsed.total_tokens) { $Tot = [int64]$Parsed.total_tokens }
+        elseif ($null -ne $Parsed.totals -and $null -ne $Parsed.totals.total_tokens) { $Tot = [int64]$Parsed.totals.total_tokens }
+        return ($Tot -gt 0)
+    } catch {
+        return $false
+    }
 }
 
 switch ($Choice) {
     "1" {
-        if (-not $PythonCmd) { throw "需要安装 Python 3.9+" }
+        if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
         $Port = if ($env:TOKEN_LEDGER_PORT) { $env:TOKEN_LEDGER_PORT } else { "8795" }
-        Write-Host "正在启动 AI Token 账单看板 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)"
-        Start-Process "http://127.0.0.1:$Port" | Out-Null
-        & $PythonCmd (Join-Path $RootDir "ai-token-ledger\token_ledger.py") web --port $Port
+        $HasTokens = Test-HasLocalTokens -Py $PythonCmd
+        if (-not $HasTokens) {
+            if ($IsZh) { Write-Host "[提示] 本机尚未检出历史 AI 会话日志，已自动启用 --demo 示例数据。" }
+            else { Write-Host "[Info] No local AI session logs detected yet — enabling --demo sample data." }
+        }
+        if ($IsZh) { Write-Host "正在启动 AI Token 账单看板 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)" }
+        else { Write-Host "Starting AI Token Ledger Web Dashboard -> http://127.0.0.1:$Port (Press Ctrl+C to stop)" }
+        if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$Port" | Out-Null }
+        $LedgerScript = Join-Path $RootDir "ai-token-ledger\token_ledger.py"
+        if ($HasTokens) {
+            & $PythonCmd $LedgerScript web --port $Port
+        } else {
+            & $PythonCmd $LedgerScript web --port $Port --demo
+        }
     }
     "2" {
-        if (-not $PythonCmd) { throw "需要安装 Python 3.9+" }
+        if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
+        if ($IsZh) { Write-Host "正在执行无侵入本地会话索引与统计（不会改写全局 Agent 提示词文件）..." }
+        else { Write-Host "Running non-intrusive local session index & stats (no global prompt files modified)..." }
+        $RecallPy = Join-Path $RootDir "palimpsest\chat-recall\recall.py"
+        & $PythonCmd $RecallPy sync
+        & $PythonCmd $RecallPy stats
         $InstallPs1 = Join-Path $RootDir "palimpsest\chat-recall\install.ps1"
-        if (Test-Path $InstallPs1) {
-            & powershell -ExecutionPolicy Bypass -File $InstallPs1 -InstallSkill -EnableProactive
+        if ((Test-Path $InstallPs1) -and [Environment]::UserInteractive -and ($env:SYMHOST_NONINTERACTIVE -ne "1")) {
+            $AnsPrompt = if ($IsZh) { "是否安装全局 recall 命令与 Agent 检索技能（不改写全局提示词文件）？[y/N]" } else { "Install global 'recall' CLI & Agent skill (without touching global prompt files)? [y/N]" }
+            $Ans = Read-Host $AnsPrompt
+            if ($Ans -and ($Ans.ToLower() -eq "y" -or $Ans.ToLower() -eq "yes")) {
+                & powershell -ExecutionPolicy Bypass -File $InstallPs1 -InstallSkill
+            }
         }
-        & $PythonCmd (Join-Path $RootDir "palimpsest\chat-recall\recall.py") sync
-        & $PythonCmd (Join-Path $RootDir "palimpsest\chat-recall\recall.py") stats
+        Write-Host ""
+        if ($IsZh) { Write-Host "已完成！现在可直接运行: `"$PythonCmd`" `"$RecallPy`" search `"关键词`"" }
+        else { Write-Host "Done! Search anytime with: `"$PythonCmd`" `"$RecallPy`" search `"keyword`"" }
     }
     "3" {
-        if (-not $NodeCmd) { throw "需要安装 Node.js 18+" }
+        if (-not $NodeCmd) { throw $(if ($IsZh) { "需要安装 Node.js 18+" } else { "Node.js 18+ is required." }) }
         Push-Location (Join-Path $RootDir "agy-suite\agy-web")
         try {
             if (Test-Path ".\ops.mjs") {
                 if (-not (Test-Path ".\.env")) { & $NodeCmd ".\ops.mjs" init }
             }
             $Port = if ($env:AGY_PORT) { $env:AGY_PORT } else { "8889" }
-            Write-Host "正在启动我们的 AGY 三栏网页工作台 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)"
-            Start-Process "http://127.0.0.1:$Port" | Out-Null
+            if ($IsZh) { Write-Host "正在启动 AGY Web 三栏网页工作台 -> http://127.0.0.1:$Port (按 Ctrl+C 停止)" }
+            else { Write-Host "Starting AGY Web 3-Column Workspace -> http://127.0.0.1:$Port (Press Ctrl+C to stop)" }
+            if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:$Port" | Out-Null }
             & $NodeCmd ".\server.js"
         } finally {
             Pop-Location
         }
     }
     "4" {
-        if (-not $PythonCmd) { throw "需要安装 Python 3.9+" }
-        Write-Host "正在启动 AI 小镇桌面日光总控台 -> http://127.0.0.1:8880 (按 Ctrl+C 停止)"
-        Start-Process "http://127.0.0.1:8880" | Out-Null
+        if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
+        if ($IsZh) { Write-Host "正在启动 SymHost Cockpit 桌面总控台 -> http://127.0.0.1:8880 (按 Ctrl+C 停止)" }
+        else { Write-Host "Starting SymHost Cockpit Desktop Console -> http://127.0.0.1:8880 (Press Ctrl+C to stop)" }
+        if ($env:SYMHOST_NO_OPEN -ne "1") { Start-Process "http://127.0.0.1:8880" | Out-Null }
         & $PythonCmd (Join-Path $RootDir "ai-town\web-console\server.py") 8880
     }
     "5" {
-        if (-not $PythonCmd) { throw "需要安装 Python 3.9+" }
-        & $PythonCmd (Join-Path $RootDir "ai-token-ledger\token_ledger.py") summary --period all
+        if (-not $PythonCmd) { throw $(if ($IsZh) { "需要安装 Python 3.9+" } else { "Python 3.9+ is required." }) }
+        $LedgerScript = Join-Path $RootDir "ai-token-ledger\token_ledger.py"
+        if (-not (Test-HasLocalTokens -Py $PythonCmd)) {
+            if ($IsZh) { Write-Host "[提示] 本机尚未检出历史 AI 会话日志，以下展示内置示例账单 (--demo)：" }
+            else { Write-Host "[Info] No local AI session logs detected yet — displaying built-in sample ledger (--demo):" }
+            & $PythonCmd $LedgerScript summary --period all --demo
+        } else {
+            & $PythonCmd $LedgerScript summary --period all
+        }
     }
     "0" { exit 0 }
-    default { throw "无效选项: $Choice" }
+    default { throw $(if ($IsZh) { "无效选项: $Choice" } else { "Invalid choice: $Choice" }) }
 }

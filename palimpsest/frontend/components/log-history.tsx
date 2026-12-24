@@ -5,8 +5,16 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 import type { LogHistoryItem, LogHistoryResponse } from "../lib/types";
 
-const timestamp = (value: string) => new Intl.DateTimeFormat("zh-CN", {
-  timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "medium", hour12: false
+const localTimeZoneName = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "本地时区";
+  } catch {
+    return "本地时区";
+  }
+})();
+
+const timestamp = (value: string) => new Intl.DateTimeFormat(undefined, {
+  dateStyle: "short", timeStyle: "medium", hour12: false
 }).format(new Date(value));
 
 const statusLabel = (item: LogHistoryItem) => {
@@ -68,7 +76,7 @@ export function LogHistory({ day, renderBody }: { day: string; renderBody: (body
   return <section className="log-history">
     <button type="button" className="log-history-toggle" aria-expanded={open} aria-controls="day-log-history" onClick={() => setOpen(value => !value)}>历史日志 · 只读追溯</button>
     {open && <div id="day-log-history" role="region" aria-label="当天历史日志" aria-busy={loading}>
-      <p className="muted">{day} · 时间为上海时间。查阅不会生成日志、切换日记或触发采集。</p>
+      <p className="muted">{day} · 按系统本地时区（{localTimeZoneName}）显示。查阅不会生成日志、切换日记或触发采集。</p>
       {loading ? <p role="status">正在读取历史日志…</p> : error ? <><p role="alert">{error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>重试读取</button></> : items.length === 0 ? <p>这一天没有历史日志。</p> : <>
         <ul className="log-history-list" aria-label="日志版本列表">{items.map(item => <li key={item.id}>
           <button type="button" aria-pressed={selectedId === item.id} onClick={() => setSelectedId(item.id)}>

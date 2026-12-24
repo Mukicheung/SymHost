@@ -69,8 +69,11 @@ def from_launchd(host, items, issues, now):
     out = []
     for x in items or []:
         label = x["label"]
+        is_managed = bool(x.get("managed", False))
         u = {"id": f"{host}:{label}", "machine": host, "kind": "launchd", "key": label, "schedule": x.get("schedule") or "",
-             "log": x.get("log"), "cmd": x.get("cmd"), "ports": x.get("ports") or [], "issue_key": f"launchd:{host}:{label}"}
+             "log": x.get("log"), "cmd": x.get("cmd"), "ports": x.get("ports") or [],
+             "managed": is_managed,
+             "issue_key": f"launchd:{host}:{label}" if is_managed else ""}
         runs, lx = x.get("runs"), x.get("last_exit")
         exit_ = x.get("exit")
         lm = x.get("log_mtime")
@@ -79,6 +82,12 @@ def from_launchd(host, items, issues, now):
         elif x.get("pid"):
             u["state"], u["since"] = "on", x.get("started")
             u["state_text"] = "在岗"
+        elif not is_managed:
+            # 无关第三方 LaunchAgents 的历史非 0 退出码不置顶标红吓人，详情里仍如实保留最后退出码
+            if x.get("interval") or x.get("cal"):
+                u["state"], u["state_text"] = "rest", "等下一班"
+            else:
+                u["state"], u["state_text"] = "off", "第三方后台项（当前未运行）"
         elif exit_ == 78:
             u["state"], u["state_text"] = "sick", "起不来（launchd 配置错误 78）"
         elif exit_ not in (None, 0, -15, -9):

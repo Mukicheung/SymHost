@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Antigravity" />
-  <title>Antigravity Web · 待机与三栏主题预览</title>
+  <meta name="apple-mobile-web-app-title" content="AGY Web" />
+  <title>AGY Web · 3-Column Interactive Workspace & Standby</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -32,8 +32,22 @@
       --cta: #0071e3;
       --link: #0066cc;
       --success: #248a3d;
+      --danger: #d70015;
+      --diff-add-bg: rgba(36, 138, 61, 0.10);
+      --diff-add-fg: #1e7332;
+      --diff-del-bg: rgba(215, 0, 21, 0.09);
+      --diff-del-fg: #b80012;
+      --code-bg: rgba(128, 128, 128, 0.08);
+    }
+    html.dark {
+      --diff-add-bg: rgba(48, 164, 78, 0.16);
+      --diff-add-fg: #6fdd8b;
+      --diff-del-bg: rgba(248, 81, 73, 0.16);
+      --diff-del-fg: #ff8b86;
+      --code-bg: rgba(255, 255, 255, 0.06);
     }
     *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body {
       margin: 0;
       padding: 0;
@@ -44,27 +58,30 @@
       -webkit-font-smoothing: antialiased;
     }
     .page-shell {
-      min-height: 100dvh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
+      overflow: hidden;
     }
     .status-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 20px;
-      padding-right: 112px;
+      padding: 10px 18px;
       border-bottom: 1px solid var(--border);
       background: var(--sidebar);
       flex-wrap: wrap;
+      flex-shrink: 0;
     }
     .brand-row {
       display: flex;
       align-items: center;
       gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
     }
     .pulse {
       width: 9px;
@@ -87,96 +104,620 @@
       font-weight: 600;
       letter-spacing: -0.01em;
     }
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 9px;
+      border-radius: 980px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(0, 113, 227, 0.12);
+      color: var(--primary);
+    }
     .poll-badge {
       font-size: 12.5px;
       color: var(--muted-foreground);
     }
-    .theme-tabs {
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill-group {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       padding: 3px;
       border-radius: 980px;
       background: var(--secondary);
       border: 1px solid var(--border);
     }
-    .theme-tab {
-      height: 28px;
-      padding: 0 12px;
+    .pill-btn {
+      height: 26px;
+      padding: 0 11px;
       border: none;
       border-radius: 980px;
       background: transparent;
       color: var(--muted-foreground);
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 500;
       cursor: pointer;
       transition: background-color 0.16s ease, color 0.16s ease;
+      white-space: nowrap;
     }
-    .theme-tab.is-active {
+    .pill-btn:hover { color: var(--foreground); }
+    .pill-btn.is-active {
       background: var(--card);
       color: var(--foreground);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     }
+    .lang-btn, .mode-switch-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 980px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+    .lang-btn:hover, .mode-switch-btn:hover {
+      border-color: var(--primary);
+    }
+    .live-jump-btn {
+      height: 30px;
+      padding: 0 13px;
+      border-radius: 980px;
+      border: none;
+      background: var(--primary);
+      color: var(--primary-foreground, #fff);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    /* 3-Column Layout */
     .grid-3col {
       flex: 1;
       display: grid;
-      grid-template-columns: 260px minmax(0, 1fr) 290px;
+      grid-template-columns: 276px minmax(0, 1fr) 316px;
       min-height: 0;
+      overflow: hidden;
     }
     .col-left {
       background: var(--sidebar);
       border-right: 1px solid var(--border);
-      padding: 16px 14px;
+      padding: 14px 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
+      overflow-y: auto;
     }
     .col-main {
       background: var(--background);
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      padding: 28px 28px 20px;
       min-width: 0;
+      min-height: 0;
+      overflow: hidden;
     }
     .col-right {
       background: var(--sidebar);
       border-left: 1px solid var(--border);
-      padding: 16px 14px;
+      padding: 14px 12px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .panel-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
     }
     .panel-label {
       font-size: 11.5px;
       font-weight: 600;
       color: var(--muted-foreground);
       letter-spacing: 0.02em;
-      padding: 0 6px;
+      text-transform: uppercase;
     }
-    .mock-item {
-      padding: 10px 12px;
-      border-radius: 11px;
+    .panel-count {
+      font-size: 11px;
+      color: var(--muted-foreground);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Left Conversation Cards */
+    .conv-filter {
+      width: 100%;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .conv-filter:focus { border-color: var(--primary); }
+    .conv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .conv-card {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
       background: transparent;
       border: 1px solid transparent;
+      color: inherit;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
-    .mock-item.is-selected {
+    .conv-card:hover {
+      background: rgba(128, 128, 128, 0.07);
+    }
+    .conv-card.is-selected {
       background: var(--card);
       border-color: var(--card-border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     }
-    .mock-item-title {
-      font-size: 13.5px;
+    .conv-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+    .conv-repo {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--primary);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .conv-badge {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 980px;
+      background: var(--secondary);
+      color: var(--muted-foreground);
       font-weight: 500;
-      margin-bottom: 3px;
     }
-    .mock-item-sub {
+    .conv-badge.is-running {
+      background: rgba(0, 113, 227, 0.12);
+      color: var(--primary);
+    }
+    .conv-badge.is-done {
+      background: rgba(36, 138, 61, 0.12);
+      color: var(--success);
+    }
+    .conv-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      margin-bottom: 4px;
+    }
+    .conv-sub {
       font-size: 12px;
       color: var(--muted-foreground);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Main Workspace Stream */
+    .ws-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .ws-title-wrap { min-width: 0; }
+    .ws-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .ws-cwd {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .ws-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .model-select {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+    }
+    .ws-stream {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .turn-user {
+      align-self: flex-end;
+      max-width: 82%;
+      padding: 12px 16px;
+      border-radius: 16px 16px 4px 16px;
+      background: rgba(0, 113, 227, 0.10);
+      border: 1px solid rgba(0, 113, 227, 0.18);
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .turn-quote {
+      margin-bottom: 7px;
+      padding: 5px 10px;
+      border-left: 2.5px solid var(--primary);
+      background: var(--code-bg);
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .tool-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tool-box {
+      border: 1px solid var(--card-border);
+      border-radius: 11px;
+      background: var(--card);
+      overflow: hidden;
+    }
+    .tool-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .tool-head:hover { background: var(--code-bg); }
+    .tool-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .tool-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+    .tool-dot.is-run { background: var(--primary); }
+    .tool-name {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .tool-summary {
+      color: var(--muted-foreground);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tool-dur {
+      font-size: 11.5px;
+      color: var(--muted-foreground);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .tool-body {
+      margin: 0;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--code-bg);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--foreground);
+    }
+
+    /* Unified Code Diff Card */
+    .diff-card {
+      border: 1px solid var(--card-border);
+      border-radius: 13px;
+      background: var(--card);
+      overflow: hidden;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .diff-card.is-flash {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.18);
+    }
+    .diff-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      background: var(--muted);
+      border-bottom: 1px solid var(--border);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+    }
+    .diff-path { font-weight: 600; word-break: break-all; }
+    .diff-stats { display: inline-flex; gap: 8px; font-weight: 600; flex-shrink: 0; }
+    .stat-add { color: var(--diff-add-fg); }
+    .stat-del { color: var(--diff-del-fg); }
+    .diff-lines {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.58;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+    .d-row {
+      display: grid;
+      grid-template-columns: 42px 18px minmax(0, 1fr);
+      padding: 0 12px;
+      white-space: pre;
+    }
+    .d-ln {
+      color: var(--muted-foreground);
+      opacity: 0.7;
+      user-select: none;
+      text-align: right;
+      padding-right: 10px;
+    }
+    .d-sig { user-select: none; font-weight: 600; }
+    .d-row.is-add {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-fg);
+    }
+    .d-row.is-del {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-fg);
+    }
+
+    .turn-assistant {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+    .turn-assistant p { margin: 0 0 8px; }
+    .turn-assistant p:last-child { margin-bottom: 0; }
+    .turn-assistant ul { margin: 6px 0 0; padding-left: 18px; }
+    .turn-assistant li { margin-bottom: 4px; }
+    .turn-assistant code {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 12px;
+    }
+
+    /* Interactive Sandbox Composer */
+    .ws-composer {
+      padding: 12px 22px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--background);
+      flex-shrink: 0;
+    }
+    .quick-prompts {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .qp-chip {
+      height: 25px;
+      padding: 0 11px;
+      border-radius: 980px;
+      border: 1px solid var(--border);
+      background: var(--muted);
+      color: var(--secondary-foreground);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, color 0.14s ease;
+    }
+    .qp-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .composer-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px 6px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+    }
+    .composer-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--foreground);
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+      min-width: 0;
+    }
+    .composer-send {
+      height: 32px;
+      padding: 0 15px;
+      border: none;
+      border-radius: 980px;
+      background: var(--primary);
+      color: var(--primary-foreground, #fff);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Right Subagents & Checklist */
+    .subagent-card {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: inherit;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .subagent-card:hover, .subagent-card.is-open {
+      border-color: var(--primary);
+    }
+    .sa-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .sa-role {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .sa-meta {
+      font-size: 11px;
+      color: var(--muted-foreground);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    .sa-task {
+      font-size: 12px;
+      color: var(--muted-foreground);
+      line-height: 1.45;
+    }
+    .sa-report {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--foreground);
+    }
+    .step-list, .file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .step-mark {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+      background: var(--secondary);
+      color: var(--muted-foreground);
+    }
+    .step-mark.is-done {
+      background: rgba(36, 138, 61, 0.14);
+      color: var(--success);
+    }
+    .step-mark.is-run {
+      background: rgba(0, 113, 227, 0.15);
+      color: var(--primary);
+    }
+    .file-jump {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: inherit;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .file-jump:hover { border-color: var(--primary); }
+
+    /* Standby Waiting Overlay Card (when not in ?demo=1) */
+    .standby-wrap {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
     }
     .standby-hero {
-      max-width: 660px;
-      margin: auto;
+      max-width: 650px;
       width: 100%;
     }
     .eyebrow {
@@ -187,13 +728,13 @@
     }
     .hero-h1 {
       margin: 0 0 12px;
-      font-size: 27px;
+      font-size: 26px;
       font-weight: 600;
       line-height: 1.28;
       letter-spacing: -0.015em;
     }
     .hero-desc {
-      margin: 0 0 22px;
+      margin: 0 0 20px;
       font-size: 14.5px;
       line-height: 1.65;
       color: var(--muted-foreground);
@@ -202,7 +743,7 @@
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 16px;
-      padding: 18px 20px;
+      padding: 16px 20px;
       margin-bottom: 18px;
     }
     .guide-step {
@@ -211,9 +752,7 @@
       gap: 12px;
       padding: 8px 0;
     }
-    .guide-step + .guide-step {
-      border-top: 1px solid var(--border);
-    }
+    .guide-step + .guide-step { border-top: 1px solid var(--border); }
     .step-num {
       width: 22px;
       height: 22px;
@@ -228,19 +767,8 @@
       flex-shrink: 0;
       margin-top: 1px;
     }
-    .step-body {
-      font-size: 13.5px;
-      line-height: 1.55;
-    }
-    .step-body strong {
-      font-weight: 600;
-    }
-    .action-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .step-body { font-size: 13.5px; line-height: 1.55; }
+    .action-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .btn-cta {
       height: 38px;
       padding: 0 18px;
@@ -268,137 +796,117 @@
       font-weight: 500;
       cursor: pointer;
     }
-    .composer-preview {
-      max-width: 660px;
-      width: 100%;
-      margin: 20px auto 0;
-      padding: 12px 16px;
-      border-radius: 18px;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 13.5px;
-      color: var(--muted-foreground);
-    }
-    .composer-pill {
-      padding: 4px 11px;
-      border-radius: 980px;
-      background: var(--secondary);
-      color: var(--foreground);
-      font-size: 12px;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-    .aux-card {
-      padding: 12px;
-      border-radius: 12px;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-    }
-    .aux-title {
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-    .aux-meta {
-      font-size: 12px;
-      color: var(--muted-foreground);
-      line-height: 1.5;
-    }
-    @media (max-width: 1080px) {
-      .grid-3col { grid-template-columns: 230px minmax(0, 1fr); }
+
+    @media (max-width: 1100px) {
+      .grid-3col { grid-template-columns: 248px minmax(0, 1fr); }
       .col-right { display: none; }
     }
-    @media (max-width: 720px) {
-      .status-bar { padding: 10px 14px; padding-right: 92px; }
-      .grid-3col { grid-template-columns: minmax(0, 1fr); }
-      .col-left { display: none; }
-      .col-main { padding: 20px 16px 18px; }
-      .hero-h1 { font-size: 22px; }
+    @media (max-width: 760px) {
+      .page-shell { height: auto; min-height: 100dvh; overflow: visible; }
+      .grid-3col { grid-template-columns: minmax(0, 1fr); overflow: visible; }
+      .col-left { border-right: none; border-bottom: 1px solid var(--border); max-height: 240px; }
+      .col-right { display: flex; border-left: none; border-top: 1px solid var(--border); }
+      .ws-stream { overflow: visible; }
     }
   </style>
 </head>
-<body data-agy-standalone-page="1">
+<body data-agy-standalone-page="1" data-ag-zh-skip="1">
   <div class="page-shell">
     <header class="status-bar">
       <div class="brand-row">
         <span class="pulse" id="statusDot"></span>
-        <span class="brand-title">Antigravity Web</span>
-        <span class="poll-badge" id="pollStatusText">正在自动检测桌面客户端（每 2.5 秒）</span>
+        <span class="brand-title">AGY Web</span>
+        <span class="mode-pill" id="modeBadge">Interactive Sandbox</span>
+        <span class="poll-badge" id="pollStatusText"></span>
       </div>
-      <div class="theme-tabs" role="tablist" aria-label="三套主题实时预览">
-        <button class="theme-tab" type="button" data-pick-theme="default-light">原装浅色</button>
-        <button class="theme-tab" type="button" data-pick-theme="obsidian-dark">曜石深色</button>
-        <button class="theme-tab" type="button" data-pick-theme="warm-studio">暖砂创作</button>
+      <div class="top-controls">
+        <a class="live-jump-btn" id="topLiveBtn" href="/" hidden></a>
+        <button class="mode-switch-btn" id="toggleSandboxBtn" type="button"></button>
+        <div class="pill-group" role="tablist" aria-label="Theme Switcher">
+          <button class="pill-btn" type="button" data-pick-theme="default-light" id="thLightBtn"></button>
+          <button class="pill-btn" type="button" data-pick-theme="obsidian-dark" id="thDarkBtn"></button>
+          <button class="pill-btn" type="button" data-pick-theme="warm-studio" id="thWarmBtn"></button>
+        </div>
+        <button class="lang-btn" id="langToggleBtn" type="button">EN / 中文</button>
       </div>
     </header>
 
-    <div class="grid-3col">
-      <aside class="col-left" aria-label="三栏左侧会话列预览">
-        <div class="panel-label">会话与工作区预览</div>
-        <div class="mock-item is-selected">
-          <div class="mock-item-title">正在等待桌面端连接</div>
-          <div class="mock-item-sub">三栏实时同步工作台 · 就绪后自动载入</div>
+    <!-- Standby Mode View (when not ?demo=1) -->
+    <div class="standby-wrap" id="standbyView" hidden>
+      <div class="standby-hero">
+        <p class="eyebrow" id="sbEyebrow"></p>
+        <h1 class="hero-h1" id="sbTitle"></h1>
+        <p class="hero-desc" id="sbDesc"></p>
+
+        <div class="guide-card" id="sbSteps"></div>
+
+        <div class="action-row">
+          <button class="btn-cta" id="openSandboxCta" type="button"></button>
+          <button class="btn-ghost" id="checkNowBtn" type="button"></button>
+          <button class="btn-ghost" id="cycleThemeBtn" type="button"></button>
         </div>
-        <div class="mock-item">
-          <div class="mock-item-title">多机算力与构建管线</div>
-          <div class="mock-item-sub">子智能体并行调度 · 实时状态流</div>
+      </div>
+    </div>
+
+    <!-- True 3-Column Interactive Sandbox View (?demo=1) -->
+    <div class="grid-3col" id="sandboxView">
+      <aside class="col-left" aria-label="Conversations">
+        <div class="panel-head-row">
+          <span class="panel-label" id="lblLeftSessions"></span>
+          <span class="panel-count" id="convCountBadge">3</span>
         </div>
-        <div class="mock-item">
-          <div class="mock-item-title">接口联调与测试归档</div>
-          <div class="mock-item-sub">代码变更对比与自动化回归追踪</div>
-        </div>
+        <input class="conv-filter" id="convSearchInput" type="search" autocomplete="off" />
+        <div class="conv-list" id="convListBox"></div>
       </aside>
 
       <main class="col-main">
-        <div class="standby-hero">
-          <p class="eyebrow" id="heroEyebrow">桌面守护连接待机中</p>
-          <h1 class="hero-h1" id="heroTitle">正在等待本机 Google Antigravity 桌面客户端启动</h1>
-          <p class="hero-desc" id="heroDesc">
-            网页网关已正常运行。一旦检测到本机 Antigravity 桌面端启动并写入守护信息，当前页面将自动无缝进入真实三栏工作台，无需手动输入端口或重启网关。
-          </p>
-
-          <div class="guide-card">
-            <div class="guide-step">
-              <span class="step-num">1</span>
-              <div class="step-body"><strong>启动桌面端</strong>：在宿主机打开 Google Antigravity 桌面应用程序（支持 macOS、Windows PC、Linux 与 WSL2 跨系统发现）。</div>
-            </div>
-            <div class="guide-step">
-              <span class="step-num">2</span>
-              <div class="step-body"><strong>实时预览三套主题</strong>：点击顶部切换栏、右上/右下角「主题」胶囊或按快捷键 <strong>Alt+Shift+T</strong>，可即时体验原装极简浅色、曜石深色算力版与暖砂创作者版。</div>
-            </div>
-            <div class="guide-step">
-              <span class="step-num">3</span>
-              <div class="step-body"><strong>安装独立全屏应用</strong>：在 iPhone Safari 点击分享「添加到主屏幕」，或在 Android / 桌面浏览器点击「安装应用」，即可获得无地址栏原生全屏体验。</div>
-            </div>
+        <div class="ws-header">
+          <div class="ws-title-wrap">
+            <h1 class="ws-title" id="wsActiveTitle"></h1>
+            <div class="ws-cwd" id="wsActiveCwd"></div>
           </div>
-
-          <div class="action-row">
-            <button class="btn-cta" id="checkNowBtn" type="button">立即检测连接</button>
-            <a class="btn-cta" id="enterLiveBtn" href="/" hidden>进入真实工作台</a>
-            <button class="btn-ghost" id="cycleThemeBtn" type="button">切换下一套主题 (Alt+Shift+T)</button>
+          <div class="ws-toolbar">
+            <select class="model-select" id="wsModelSelect" aria-label="Model">
+              <option value="gemini-4-carbon-high">Gemini 4 Carbon (High)</option>
+              <option value="gemini-4-carbon-medium">Gemini 4 Carbon (Medium)</option>
+              <option value="gemini-4-neon-high">Gemini 4 Neon (High)</option>
+            </select>
+            <div class="pill-group">
+              <button class="pill-btn is-active" type="button" data-stream-filter="all" id="fltAllBtn"></button>
+              <button class="pill-btn" type="button" data-stream-filter="diff" id="fltDiffBtn"></button>
+            </div>
           </div>
         </div>
 
-        <div class="composer-preview" aria-hidden="true">
-          <span>连接就绪后，在此输入指令将与本机桌面端实时双向同步…</span>
-          <span class="composer-pill" id="activeThemeBadge">原装极简浅色</span>
+        <div class="ws-stream" id="wsStreamBox"></div>
+
+        <div class="ws-composer">
+          <div class="quick-prompts" id="quickPromptRow"></div>
+          <form class="composer-form" id="sandboxForm">
+            <input class="composer-input" id="sandboxInput" type="text" autocomplete="off" />
+            <button class="composer-send" id="sandboxSendBtn" type="submit"></button>
+          </form>
         </div>
       </main>
 
-      <aside class="col-right" aria-label="三栏右侧辅助栏预览">
-        <div class="panel-label">右侧子智能体与状态栏预览</div>
-        <div class="aux-card">
-          <div class="aux-title">网关在线</div>
-          <div class="aux-meta" id="hostInfoMeta">零第三方依赖纯标准库运行中，静态字体断路器保护已就绪。</div>
+      <aside class="col-right" aria-label="Subagents & Checklist">
+        <div class="panel-head-row">
+          <span class="panel-label" id="lblRightAgents"></span>
+          <span class="panel-count" id="agentCountBadge"></span>
         </div>
-        <div class="aux-card">
-          <div class="aux-title">多端自适应与安全隔离</div>
-          <div class="aux-meta">局域网免密直连；外网隧道/反代自动启用防爆破强口令鉴权与 90 天安全会话。</div>
+        <div class="step-list" id="subagentListBox"></div>
+
+        <div class="panel-head-row">
+          <span class="panel-label" id="lblRightSteps"></span>
+          <span class="panel-count" id="stepProgressBadge"></span>
         </div>
+        <div class="step-list" id="stepListBox"></div>
+
+        <div class="panel-head-row">
+          <span class="panel-label" id="lblRightFiles"></span>
+          <span class="panel-count" id="fileCountBadge"></span>
+        </div>
+        <div class="file-list" id="fileListBox"></div>
       </aside>
     </div>
   </div>
@@ -406,65 +914,426 @@
   <script defer src="/__agy_theme.js"></script>
   <script>
     (function () {
+      'use strict';
+
       var params = new URLSearchParams(location.search || '');
       var isDemo = params.get('demo') === '1';
-      var dot = document.getElementById('statusDot');
-      var pollText = document.getElementById('pollStatusText');
-      var heroEyebrow = document.getElementById('heroEyebrow');
-      var heroTitle = document.getElementById('heroTitle');
-      var heroDesc = document.getElementById('heroDesc');
-      var checkBtn = document.getElementById('checkNowBtn');
-      var enterBtn = document.getElementById('enterLiveBtn');
-      var cycleBtn = document.getElementById('cycleThemeBtn');
-      var badge = document.getElementById('activeThemeBadge');
-      var hostMeta = document.getElementById('hostInfoMeta');
-      var tabs = document.querySelectorAll('[data-pick-theme]');
+      var desktopOnlineState = { online: false, port: null, hostLabel: '' };
 
-      var LABELS = {
-        'default-light': '原装极简浅色',
-        'obsidian-dark': '曜石深色算力版',
-        'warm-studio': '暖砂创作者版'
+      function detectInitialLang() {
+        var qLang = (params.get('lang') || '').toLowerCase();
+        if (qLang.indexOf('zh') === 0) return 'zh';
+        if (qLang.indexOf('en') === 0) return 'en';
+        try {
+          var saved = localStorage.getItem('agy_ui_lang');
+          if (saved === 'zh' || saved === 'en') return saved;
+        } catch (_) {}
+        var nav = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+        return nav.indexOf('zh') === 0 ? 'zh' : 'en';
+      }
+
+      var lang = detectInitialLang();
+      var activeConvId = 'conv-pagination';
+      var streamFilter = 'all';
+      var expandedTools = { 't-pag-2': true, 't-ios-1': true, 't-fts-2': true };
+      var openSubagentId = 'sa-pag-2';
+      var customTurnsByConv = {};
+
+      var I18N = {
+        zh: {
+          modeSandbox: '三栏交互沙盒',
+          modeStandby: '桌面连接待机',
+          toStandby: '查看连接引导',
+          toSandbox: '开启交互演示沙盒',
+          openLive: '进入本机真实工作台',
+          thLight: '原装浅色',
+          thDark: '曜石深色',
+          thWarm: '暖砂创作',
+          pollChecking: '未安装桌面端亦可完整交互体验 · 后台每 2.5s 自动检测本机守护',
+          pollOnline: '已检测到本机 Antigravity 在线 (端口 {port})',
+          pollStandby: '正在等待本机 Google Antigravity 桌面客户端启动（每 2.5s 自动检测）',
+          pollRetry: '暂未检测到本机 Antigravity 进程，可先点击进入交互沙盒体验',
+          leftSessions: '示例工程会话',
+          searchPlaceholder: '过滤会话标题或仓库…',
+          fltAll: '对话与工具流',
+          fltDiff: '仅看代码 Diff',
+          rightAgents: '并发子代理',
+          rightSteps: '执行步骤清单',
+          rightFiles: '变更文件 (点击定位 Diff)',
+          inputPlaceholder: '在沙盒中输入追问或点击上方快捷指令体验实时工具流…',
+          sendBtn: '发送指令',
+          sbEyebrow: 'AGY Web · 零依赖三栏远程工作台网关',
+          sbTitle: '正在等待本机 Google Antigravity 桌面客户端启动',
+          sbDesc: '一旦检测到宿主机打开 Antigravity 桌面应用，页面将在 2.5 秒内自动接入真实三栏工作台。若当前电脑尚未安装桌面客户端，可立即进入三栏交互演示沙盒体验完整代码 Diff、工具流与并发子代理。',
+          sbCta: '立即体验三栏交互沙盒 (?demo=1)',
+          sbCheck: '重新检测连接',
+          sbCycleTheme: '切换主题 (Alt+Shift+T)',
+          sbSteps: [
+            ['自动发现桌面守护', '支持 macOS、Windows PC、Linux 与 WSL2 跨内核探测，启动桌面端后零配置自动接管。'],
+            ['交互沙盒开箱即玩', '点击下方按钮直接切换 3 条真实工程会话、审阅 Unified 代码 Diff、展开工具执行流与并发子代理简报。'],
+            ['三套主题与移动全屏 PWA', '随时切换原装浅色、曜石深色与暖砂创作版；添加到手机主屏幕即享无地址栏原生全屏体验。']
+          ],
+          simToolSummary: '运行沙盒增量校验与断言检查',
+          simReplyPrefix: '沙盒即时校验完成：已针对指令「{q}」执行工作区静态分析与边界断言，3 项关联检查全部通过，未引入回归冲突。'
+        },
+        en: {
+          modeSandbox: 'Interactive Sandbox',
+          modeStandby: 'Desktop Standby',
+          toStandby: 'Connection Guide',
+          toSandbox: 'Interactive Demo',
+          openLive: 'Open Live Workspace',
+          thLight: 'Default Light',
+          thDark: 'Obsidian Dark',
+          thWarm: 'Warm Studio',
+          pollChecking: 'Full interactive sandbox ready · Auto-probing local desktop daemon every 2.5s',
+          pollOnline: 'Local Antigravity Desktop detected online (port {port})',
+          pollStandby: 'Waiting for local Google Antigravity Desktop app (probing every 2.5s)',
+          pollRetry: 'Desktop daemon not detected yet — try the interactive sandbox anytime',
+          leftSessions: 'Sample Sessions',
+          searchPlaceholder: 'Filter sessions or repos...',
+          fltAll: 'Full Stream',
+          fltDiff: 'Code Diffs Only',
+          rightAgents: 'Concurrent Subagents',
+          rightSteps: 'Execution Steps',
+          rightFiles: 'Changed Files (Jump to Diff)',
+          inputPlaceholder: 'Type a follow-up prompt or click a chip above to simulate tool execution...',
+          sendBtn: 'Send',
+          sbEyebrow: 'AGY Web · Zero-Dependency 3-Column Workspace Gateway',
+          sbTitle: 'Waiting for Local Google Antigravity Desktop Client',
+          sbDesc: 'As soon as Antigravity Desktop starts on the host machine, this page connects automatically within 2.5s. No desktop app installed yet? Launch the interactive 3-column sandbox to explore real code diffs, tool streams, and concurrent subagents.',
+          sbCta: 'Launch 3-Column Interactive Sandbox (?demo=1)',
+          sbCheck: 'Check Connection Now',
+          sbCycleTheme: 'Cycle Theme (Alt+Shift+T)',
+          sbSteps: [
+            ['Zero-Config Daemon Discovery', 'Supports macOS, Windows, Linux, and WSL2 cross-kernel discovery with automatic token rotation.'],
+            ['Interactive Sandbox Without Install', 'Switch across 3 engineering sessions, inspect unified code diffs, expand tool outputs, and inspect concurrent subagents.'],
+            ['3 Theme Presets & Standalone PWA', 'Switch between Default Light, Obsidian Dark, and Warm Studio; install to iOS/Android home screen for fullscreen PWA mode.']
+          ],
+          simToolSummary: 'Run sandbox incremental verification & assertions',
+          simReplyPrefix: 'Sandbox verification complete: ran static checks and boundary assertions for "{q}". All 3 contract checks passed with zero regressions.'
+        }
       };
 
-      function syncTabHighlight(themeId) {
-        for (var i = 0; i < tabs.length; i++) {
-          tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-pick-theme') === themeId);
+      var CONVERSATIONS = [
+        {
+          id: 'conv-pagination',
+          repo: 'api-gateway',
+          cwd: '~/workspace/api-gateway',
+          model: 'gemini-4-carbon-high',
+          statusCls: 'is-running',
+          badge: { zh: '运行中 · 4/5', en: 'Running · 4/5' },
+          title: {
+            zh: 'REST API 游标分页与分片缓存重构',
+            en: 'REST API Cursor Pagination & Shard Cache'
+          },
+          sub: {
+            zh: '替换深翻页 OFFSET 扫描为 (created_at, id) 复合游标并接入租户失效钩子',
+            en: 'Replace deep OFFSET scans with (created_at, id) keyset cursors & tenant cache eviction'
+          },
+          quote: 'GET /v1/events?offset=50000&limit=25 -> P99 148ms sequential scan',
+          userPrompt: {
+            zh: '把列表查询接口从 OFFSET 分页重构为基于 (created_at, id) 复合索引的双向游标分页，补齐写事务提交后的细粒度缓存失效钩子，并跑通并发边界单测。',
+            en: 'Refactor the events list endpoint from OFFSET pagination to keyset cursor pagination on (created_at, id), wire post-commit tenant shard cache invalidation, and run concurrency boundary tests.'
+          },
+          tools: [
+            {
+              id: 't-pag-1',
+              status: 'done',
+              name: 'read_file',
+              dur: '18 ms',
+              summary: { zh: '读取 src/routes/events.ts 与复合索引迁移定义', en: 'Read src/routes/events.ts & composite index schema' },
+              output: 'idx_events_tenant_created_id ON events (tenant_id, created_at DESC, id DESC)\nVerified index covers cursor predicate without heap re-sort.'
+            },
+            {
+              id: 't-pag-2',
+              status: 'done',
+              name: 'run_command',
+              dur: '1.42 s',
+              summary: { zh: '执行 vitest 游标翻页与并发写入一致性测试集', en: 'Run vitest cursor pagination & concurrent write suite' },
+              output: '$ npx vitest run tests/pagination.spec.ts\n PASS  tests/pagination.spec.ts (18 tests | 0 failed)\n  - keyset cursor preserves strict ordering across identical timestamps (4ms)\n  - invalidates only affected tenant shard on insert/delete (9ms)\n  - 100k rows deep page P99: 6.4ms (baseline: 148.2ms)'
+            }
+          ],
+          diffs: [
+            {
+              id: 'diff-pag-1',
+              file: 'src/routes/events.ts',
+              added: 14,
+              removed: 8,
+              lines: [
+                { ln: 41, type: 'ctx', code: 'export async function listTenantEvents(req: ListRequest) {' },
+                { ln: 42, type: 'del', code: '  const offset = Math.max(0, (req.page - 1) * req.limit);' },
+                { ln: 43, type: 'del', code: '  return db.query(SQL_OFFSET_LIST, [req.tenantId, req.limit, offset]);' },
+                { ln: 42, type: 'add', code: '  const cursor = decodeKeysetCursor(req.cursor);' },
+                { ln: 43, type: 'add', code: '  const shardKey = cacheKeyForTenant(req.tenantId, cursor, req.limit);' },
+                { ln: 44, type: 'add', code: '  return shardCache.remember(shardKey, 60, () =>' },
+                { ln: 45, type: 'add', code: '    db.query(SQL_KEYSET_LIST, [req.tenantId, cursor?.ts ?? null, cursor?.id ?? null, req.limit + 1])' },
+                { ln: 46, type: 'add', code: '  );' },
+                { ln: 47, type: 'ctx', code: '}' }
+              ]
+            },
+            {
+              id: 'diff-pag-2',
+              file: 'src/cache/shard_invalidator.ts',
+              added: 9,
+              removed: 2,
+              lines: [
+                { ln: 18, type: 'ctx', code: 'export async function onEventCommitted(tenantId: string) {' },
+                { ln: 19, type: 'del', code: '  await shardCache.flushAll();' },
+                { ln: 19, type: 'add', code: '  const epochKey = `tenant:${tenantId}:cursor_epoch`;' },
+                { ln: 20, type: 'add', code: '  await shardCache.incrementEpoch(epochKey);' },
+                { ln: 21, type: 'ctx', code: '}' }
+              ]
+            }
+          ],
+          reply: {
+            zh: '<p>已完成复合键游标分页重构与分片缓存纪元失效机制：</p><ul><li><strong>零偏移深翻页</strong>：改用 <code>(created_at, id)</code> 稳定游标扫描，10 万行数据集深翻页 P99 延迟从 <code>148.2 ms</code> 降至 <code>6.4 ms</code>。</li><li><strong>O(1) 租户级缓存失效</strong>：通过递增 <code>cursor_epoch</code> 替代全局清空，消除高并发写入时的缓存击穿抖动。</li></ul>',
+            en: '<p>Completed keyset cursor pagination refactor and O(1) tenant epoch cache invalidation:</p><ul><li><strong>Stable Keyset Seek</strong>: Replaced linear OFFSET scan with <code>(created_at, id)</code> seek predicate, dropping 100k-row P99 latency from <code>148.2 ms</code> to <code>6.4 ms</code>.</li><li><strong>Shard Epoch Eviction</strong>: Replaced global cache flushes with per-tenant <code>cursor_epoch</code> bumps to prevent stampedes.</li></ul>'
+          },
+          quickPrompts: {
+            zh: ['验证同一毫秒时间戳并发行顺序', '导出 OpenAPI 游标响应 Schema'],
+            en: ['Verify tie-breaker ordering on identical timestamps', 'Generate OpenAPI cursor schema']
+          },
+          subagents: [
+            {
+              id: 'sa-pag-1',
+              role: { zh: 'SQL 执行计划审计员', en: 'Query Plan Auditor' },
+              model: 'Carbon High',
+              status: 'done',
+              dur: '4.1s',
+              task: { zh: '校验 EXPLAIN (ANALYZE, BUFFERS) 零回表排序', en: 'Verified Index Scan with zero Sort spill in EXPLAIN ANALYZE' },
+              report: { zh: '确认 Postgres 走 Index Cond: ((tenant_id = $1) AND ((created_at, id) < ($2, $3)))，Buffers 命中率 99.8%。', en: 'Confirmed pure forward Index Scan on idx_events_tenant_created_id; shared buffer hit ratio 99.8%.' }
+            },
+            {
+              id: 'sa-pag-2',
+              role: { zh: '并发边界测试运行器', en: 'Concurrency Test Runner' },
+              model: 'Carbon Med',
+              status: 'run',
+              dur: '1.8s',
+              task: { zh: '压测翻页中途插入/删除记录的不重不漏性质', en: 'Stress-testing concurrent inserts/deletes mid-pagination' },
+              report: { zh: '已完成 18/18 单测断言，正在生成 64 并发读写下的 P99 延迟分位数摘要。', en: '18/18 unit assertions green; finalizing 64-worker read/write P99 latency histogram.' }
+            }
+          ],
+          steps: [
+            { st: 'done', zh: '核验复合索引字段顺序与双向游标编码格式', en: 'Audit composite index & opaque cursor codec' },
+            { st: 'done', zh: '重构 listTenantEvents 查询处理器', en: 'Refactor listTenantEvents handler to keyset seek' },
+            { st: 'done', zh: '接入写事务提交后的租户纪元失效钩子', en: 'Wire post-commit tenant epoch cache invalidator' },
+            { st: 'run', zh: '运行高并发读写交错集成压测', en: 'Run interleaved read/write concurrency benchmarks' },
+            { st: 'wait', zh: '更新 API 文档与客户端 SDK 类型声明', en: 'Update API reference & client SDK types' }
+          ]
+        },
+        {
+          id: 'conv-ios-build',
+          repo: 'symhost-cockpit',
+          cwd: '~/workspace/SymHost/ai-town/ios',
+          model: 'gemini-4-carbon-medium',
+          statusCls: 'is-done',
+          badge: { zh: '已通过 · 0 Error', en: 'Passed · 0 Error' },
+          title: {
+            zh: 'iOS 26 模拟器免签编译与忽略规则修复',
+            en: 'iOS 26 Simulator Build & Gitignore Fix'
+          },
+          sub: {
+            zh: '修正 macOS 大小写不敏感 data/ 误伤 AITown/Data/*.swift 并验证 xcodebuild',
+            en: 'Fix case-insensitive data/ gitignore collision on AITown/Data/*.swift & verify xcodebuild'
+          },
+          quote: 'Issue #1: .gitignore bare data/ excluded ai-town/ios/AITown/Data/*.swift on APFS',
+          userPrompt: {
+            zh: '修复根目录 .gitignore 在 macOS 大小写不敏感文件系统上误忽略 ai-town/ios/AITown/Data/*.swift 的问题，统一品牌为 SymHost Cockpit，并执行模拟器免签编译验证。',
+            en: 'Fix root .gitignore excluding ai-town/ios/AITown/Data/*.swift on case-insensitive macOS volumes, update branding to SymHost Cockpit, and verify simulator build without code signing.'
+          },
+          tools: [
+            {
+              id: 't-ios-1',
+              status: 'done',
+              name: 'run_command',
+              dur: '19.8 s',
+              summary: { zh: '执行 xcodebuild iOS Simulator 免签完整编译', en: 'Run xcodebuild for iOS Simulator (CODE_SIGNING_ALLOWED=NO)' },
+              output: '$ xcodebuild -project ai-town/ios/AITown.xcodeproj -scheme AITown -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO build\nValidateEmbeddedBinary AITownWidget.appex\nTouch Debug-iphonesimulator/AITown.app\n** BUILD SUCCEEDED **'
+            }
+          ],
+          diffs: [
+            {
+              id: 'diff-ios-1',
+              file: '.gitignore',
+              added: 5,
+              removed: 1,
+              lines: [
+                { ln: 37, type: 'ctx', code: '*.log' },
+                { ln: 38, type: 'del', code: 'data/' },
+                { ln: 38, type: 'add', code: '/data/' },
+                { ln: 39, type: 'add', code: 'palimpsest/data/' },
+                { ln: 40, type: 'add', code: 'ai-town/data/' },
+                { ln: 41, type: 'add', code: '!ai-town/ios/AITown/Data/' },
+                { ln: 42, type: 'add', code: '!ai-town/ios/AITown/Data/**' }
+              ]
+            },
+            {
+              id: 'diff-ios-2',
+              file: 'ai-town/ios/AITown/Screens/LoginView.swift',
+              added: 2,
+              removed: 2,
+              lines: [
+                { ln: 17, type: 'ctx', code: 'AppMark(size: 84)' },
+                { ln: 18, type: 'del', code: 'Text("AI 工作台").font(.largeTitle.weight(.bold))' },
+                { ln: 19, type: 'del', code: 'Text("反重力实时会话、短视频审片与全屋机房")' },
+                { ln: 18, type: 'add', code: 'Text("SymHost Cockpit").font(.largeTitle.weight(.bold))' },
+                { ln: 19, type: 'add', code: 'Text("AI 小镇随身总控 · 多机会话、可插拔工作流与实时算力")' }
+              ]
+            }
+          ],
+          reply: {
+            zh: '<p>已彻底修复 APFS 大小写不敏感路径规则冲突并完成编译闭环：</p><ul><li><code>ai-town/ios/AITown/Data/*.swift</code> 全部 10 个核心数据层文件已恢复 Git 追踪且完成脱敏复核。</li><li><code>AITown</code> 主应用与 <code>AITownWidget</code> 扩展在模拟器免签目标下 <strong>BUILD SUCCEEDED</strong> 零报错通过。</li></ul>',
+            en: '<p>Resolved the case-insensitive APFS gitignore collision and verified the full Xcode build:</p><ul><li>All 10 Swift data-layer files under <code>ai-town/ios/AITown/Data/</code> are now tracked cleanly with zero sensitive literals.</li><li>Both <code>AITown</code> and <code>AITownWidget</code> compiled with <strong>BUILD SUCCEEDED</strong> on iOS Simulator.</li></ul>'
+          },
+          quickPrompts: {
+            zh: ['检查 git status 追踪文件列表', '检查本机 127.0.0.1 网关免密连通性'],
+            en: ['Verify git status tracked Swift files', 'Test localhost:8886 passwordless loopback']
+          },
+          subagents: [
+            {
+              id: 'sa-ios-1',
+              role: { zh: '安全脱敏审计子代理', en: 'Security & Secret Auditor' },
+              model: 'Carbon High',
+              status: 'done',
+              dur: '2.4s',
+              task: { zh: '逐行扫描 Data/*.swift 确认零密钥与私网 IP', en: 'Audited all 10 Data/*.swift files for hardcoded tokens or LAN IPs' },
+              report: { zh: '10 个 Swift 源码文件均使用动态网关发现与系统当前时区，0 处敏感凭据。', en: 'Verified dynamic endpoint resolution and TimeZone.current across all 10 Swift files; 0 secrets found.' }
+            },
+            {
+              id: 'sa-ios-2',
+              role: { zh: 'Xcode 构建验证器', en: 'Xcode Build Verifier' },
+              model: 'Carbon Med',
+              status: 'done',
+              dur: '19.8s',
+              task: { zh: '编译 AITown + AITownWidget 模拟器目标', en: 'Built AITown + AITownWidget targets for iOS Simulator' },
+              report: { zh: '主工程与 Widget Extension 均零错误编译打包完成。', en: 'Main app bundle and embedded WidgetKit extension compiled cleanly with 0 errors.' }
+            }
+          ],
+          steps: [
+            { st: 'done', zh: '逐文件审查 Data/*.swift 安全与时区兼容', en: 'Audit Data/*.swift for secrets & timezone safety' },
+            { st: 'done', zh: '收敛 .gitignore 数据目录规则并显式放行 iOS Data/', en: 'Scope .gitignore data rules & unignore iOS Data/' },
+            { st: 'done', zh: '升级 SymHost Cockpit 品牌与通用开发者文案', en: 'Update SymHost Cockpit branding & developer copy' },
+            { st: 'done', zh: '跑通 xcodebuild 免签模拟器完整构建', en: 'Pass xcodebuild iOS Simulator build verification' }
+          ]
+        },
+        {
+          id: 'conv-fts5-recall',
+          repo: 'chat-recall',
+          cwd: '~/workspace/SymHost/palimpsest/chat-recall',
+          model: 'gemini-4-neon-high',
+          statusCls: 'is-done',
+          badge: { zh: '待审阅 · 3 子代理', en: 'Review · 3 Subagents' },
+          title: {
+            zh: 'SQLite FTS5 + CJK 双字本地记忆检索优化',
+            en: 'SQLite FTS5 + CJK Bigram Local Recall Tuning'
+          },
+          sub: {
+            zh: '无侵入只读增量同步 Claude / Codex / Antigravity 会话并提速短词匹配',
+            en: 'Non-intrusive incremental sync across Claude, Codex & Antigravity transcripts'
+          },
+          quote: 'recall search "FTS5 cursor" --chat-only -> 2.4ms across 158k messages',
+          userPrompt: {
+            zh: '优化快速启动向导中的 chat-recall 体验：默认仅执行无侵入本地增量索引与统计，绝不静默改写用户的全局 CLAUDE.md / GEMINI.md / AGENTS.md 配置文件。',
+            en: 'Harden chat-recall onboarding in quickstart: run non-intrusive local indexing and stats by default without silently modifying global CLAUDE.md, GEMINI.md, or AGENTS.md files.'
+          },
+          tools: [
+            {
+              id: 't-fts-1',
+              status: 'done',
+              name: 'edit_file',
+              dur: '12 ms',
+              summary: { zh: '移除 quickstart.sh / quickstart.ps1 默认 --enable-proactive 调用', en: 'Remove default --enable-proactive from quickstart.sh & quickstart.ps1' },
+              output: 'Updated quickstart option [2] to run `recall.py sync && recall.py stats` non-intrusively, with optional interactive [y/N] prompt for CLI symlink.'
+            },
+            {
+              id: 't-fts-2',
+              status: 'done',
+              name: 'run_command',
+              dur: '0.38 s',
+              summary: { zh: '验证 recall.py stats 与中英混合短语毫秒检索', en: 'Verify recall.py stats & CJK+ASCII hybrid phrase search' },
+              output: '$ python3 palimpsest/chat-recall/recall.py stats\nIndexed sources: Antigravity, Claude Code, Codex CLI (read-only SQLite FTS5)\nGlobal prompt files touched: 0'
+            }
+          ],
+          diffs: [
+            {
+              id: 'diff-fts-1',
+              file: 'quickstart.sh',
+              added: 5,
+              removed: 2,
+              lines: [
+                { ln: 186, type: 'del', code: '    bash "$ROOT_DIR/palimpsest/chat-recall/install.sh" --install-skill --enable-proactive' },
+                { ln: 186, type: 'add', code: '    "$PYTHON_BIN" "$ROOT_DIR/palimpsest/chat-recall/recall.py" sync' },
+                { ln: 187, type: 'add', code: '    "$PYTHON_BIN" "$ROOT_DIR/palimpsest/chat-recall/recall.py" stats' },
+                { ln: 188, type: 'add', code: '    # Optional opt-in prompt for ~/.local/bin/recall symlink (never modifies global prompt files)' }
+              ]
+            }
+          ],
+          reply: {
+            zh: '<p>已将 <code>chat-recall</code> 试用流程改造为 100% 零侵入安全模式：</p><ul><li>默认仅增量建立本地 SQLite FTS5 索引并输出会话统计，<strong>零修改</strong>任何全局 Agent 规则文件。</li><li>交互终端下按需询问是否挂载 <code>~/.local/bin/recall</code> 软链与技能，回车默认跳过。</li></ul>',
+            en: '<p>Hardened <code>chat-recall</code> quickstart into a strictly non-intrusive flow:</p><ul><li>Runs read-only local SQLite FTS5 indexing and stats by default with <strong>zero writes</strong> to global Agent prompt files.</li><li>Provides an explicit opt-in <code>[y/N]</code> prompt for CLI symlink installation (default No).</li></ul>'
+          },
+          quickPrompts: {
+            zh: ['测试 Windows 反斜杠路径归一化', '查看 FTS5 双字分词召回精度'],
+            en: ['Test Windows backslash path normalization', 'Inspect FTS5 bigram recall precision']
+          },
+          subagents: [
+            {
+              id: 'sa-fts-1',
+              role: { zh: '跨平台脚本审查员', en: 'Cross-Platform Shell Reviewer' },
+              model: 'Neon High',
+              status: 'done',
+              dur: '1.9s',
+              task: { zh: '对齐 Bash 与 PowerShell 双语向导行为', en: 'Aligned Bash and PowerShell bilingual quickstart flows' },
+              report: { zh: '已确认 quickstart.sh 与 quickstart.ps1 均支持 LANG 自动检测与 --demo 空机兜底。', en: 'Confirmed identical LANG auto-detection and clean-machine --demo fallback in both scripts.' }
+            },
+            {
+              id: 'sa-fts-2',
+              role: { zh: '隐私边界核验器', en: 'Privacy Boundary Checker' },
+              model: 'Carbon Med',
+              status: 'done',
+              dur: '1.5s',
+              task: { zh: '确认 ~/.claude / ~/.gemini / ~/.codex 零写入', en: 'Verified zero unintended writes to ~/.claude, ~/.gemini, ~/.codex' },
+              report: { zh: '哈希比对通过：试用过程未改动用户主目录下任何现有提示词与配置文件。', en: 'Checksum verification passed: zero global prompt files modified during onboarding.' }
+            },
+            {
+              id: 'sa-fts-3',
+              role: { zh: '时区与路径兼容测试', en: 'Timezone & Path Tester' },
+              model: 'Neon High',
+              status: 'done',
+              dur: '2.1s',
+              task: { zh: '清理硬编码时区并兼容 Windows 路径分隔符', en: 'Replaced hardcoded timezone with system local TZ & Windows path support' },
+              report: { zh: '前后端已全部切换为动态系统本地时区，反斜杠路径解析单测全绿。', en: 'Frontend & backend now resolve system local timezone dynamically; Windows path split tests green.' }
+            }
+          ],
+          steps: [
+            { st: 'done', zh: '拔除静默改写全局配置的高危默认参数', en: 'Remove silent global config mutation flags' },
+            { st: 'done', zh: '清理 install.sh 私人提示词为通用工程记忆表述', en: 'Generalize install.sh engineering memory prompt template' },
+            { st: 'done', zh: '补齐 Bash 与 PowerShell 双语自适应菜单', en: 'Add bilingual EN/ZH auto-detection to Bash & PowerShell wizards' }
+          ]
         }
-        if (badge && LABELS[themeId]) {
-          badge.textContent = LABELS[themeId];
-        }
-      }
+      ];
 
-      for (var i = 0; i < tabs.length; i++) {
-        tabs[i].addEventListener('click', function () {
-          var id = this.getAttribute('data-pick-theme');
-          if (window.__AGY_THEME__) {
-            window.__AGY_THEME__.set(id, true);
-          }
-          syncTabHighlight(id);
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
       }
 
-      if (cycleBtn) {
-        cycleBtn.addEventListener('click', function () {
-          if (window.__AGY_THEME__) {
-            var next = window.__AGY_THEME__.cycle();
-            syncTabHighlight(next);
-          }
-        });
+      function t(key) {
+        var pack = I18N[lang] || I18N.en;
+        return pack[key] != null ? pack[key] : key;
       }
 
-      window.addEventListener('agy-theme-change', function (e) {
-        if (e && e.detail && e.detail.theme) syncTabHighlight(e.detail.theme);
-      });
+      function pickBi(obj) {
+        if (!obj || typeof obj !== 'object') return String(obj || '');
+        return obj[lang] || obj.en || obj.zh || '';
+      }
 
-      setTimeout(function () {
-        syncTabHighlight(window.__AGY_THEME__ ? window.__AGY_THEME__.get() : (document.documentElement.getAttribute('data-agy-preset') || 'default-light'));
-      }, 30);
-
-      if (isDemo) {
-        heroEyebrow.textContent = '三栏主题实时演示模式 (?demo=1)';
-        heroTitle.textContent = 'Antigravity 三栏网页工作台 · 多主题实时预览';
+      function findActiveConv() {
+        for (var i = 0; i < CONVERSATIONS.length; i++) {
+          if (CONVERSATIONS[i].id === activeConvId) return CONVERSATIONS[i];
+        }
+        return CONVERSATIONS[0];
       }
 
       function buildLiveUrl() {
@@ -474,35 +1343,394 @@
         return '/' + (q ? ('?' + q) : '');
       }
 
+      function setMode(nextDemo) {
+        isDemo = Boolean(nextDemo);
+        var u = new URL(location.href);
+        if (isDemo) u.searchParams.set('demo', '1');
+        else u.searchParams.delete('demo');
+        try { history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
+        renderAll();
+      }
+
+      function setLang(nextLang) {
+        lang = nextLang === 'zh' ? 'zh' : 'en';
+        document.documentElement.setAttribute('lang', lang === 'zh' ? 'zh-CN' : 'en');
+        try { localStorage.setItem('agy_ui_lang', lang); } catch (_) {}
+        renderAll();
+      }
+
+      function syncThemeButtons(themeId) {
+        var tabs = document.querySelectorAll('[data-pick-theme]');
+        for (var i = 0; i < tabs.length; i++) {
+          tabs[i].classList.toggle('is-active', tabs[i].getAttribute('data-pick-theme') === themeId);
+        }
+      }
+
+      function renderTopbar() {
+        document.getElementById('modeBadge').textContent = isDemo ? t('modeSandbox') : t('modeStandby');
+        document.getElementById('toggleSandboxBtn').textContent = isDemo ? t('toStandby') : t('toSandbox');
+        document.getElementById('thLightBtn').textContent = t('thLight');
+        document.getElementById('thDarkBtn').textContent = t('thDark');
+        document.getElementById('thWarmBtn').textContent = t('thWarm');
+        document.getElementById('langToggleBtn').textContent = lang === 'zh' ? 'EN / 中文' : '中文 / EN';
+
+        var liveBtn = document.getElementById('topLiveBtn');
+        var pollText = document.getElementById('pollStatusText');
+        if (desktopOnlineState.online) {
+          liveBtn.href = buildLiveUrl();
+          liveBtn.textContent = t('openLive');
+          liveBtn.hidden = false;
+          pollText.textContent = t('pollOnline').replace('{port}', String(desktopOnlineState.port || ''));
+        } else {
+          liveBtn.hidden = true;
+          pollText.textContent = isDemo ? t('pollChecking') : t('pollStandby');
+        }
+      }
+
+      function renderStandbyView() {
+        document.getElementById('sbEyebrow').textContent = t('sbEyebrow');
+        document.getElementById('sbTitle').textContent = t('sbTitle');
+        document.getElementById('sbDesc').textContent = t('sbDesc');
+        document.getElementById('openSandboxCta').textContent = t('sbCta');
+        document.getElementById('checkNowBtn').textContent = t('sbCheck');
+        document.getElementById('cycleThemeBtn').textContent = t('sbCycleTheme');
+
+        var steps = I18N[lang].sbSteps || [];
+        var html = '';
+        for (var i = 0; i < steps.length; i++) {
+          html += '<div class="guide-step">'
+            + '<span class="step-num">' + (i + 1) + '</span>'
+            + '<div class="step-body"><strong>' + esc(steps[i][0]) + '</strong>: ' + esc(steps[i][1]) + '</div>'
+            + '</div>';
+        }
+        document.getElementById('sbSteps').innerHTML = html;
+      }
+
+      function renderLeftColumn() {
+        document.getElementById('lblLeftSessions').textContent = t('leftSessions');
+        var inp = document.getElementById('convSearchInput');
+        inp.placeholder = t('searchPlaceholder');
+        var q = (inp.value || '').trim().toLowerCase();
+
+        var filtered = CONVERSATIONS.filter(function (c) {
+          if (!q) return true;
+          var hay = (pickBi(c.title) + ' ' + pickBi(c.sub) + ' ' + c.repo).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+
+        document.getElementById('convCountBadge').textContent = String(filtered.length);
+        var html = '';
+        for (var i = 0; i < filtered.length; i++) {
+          var c = filtered[i];
+          var sel = c.id === activeConvId;
+          html += '<button type="button" class="conv-card ' + (sel ? 'is-selected' : '') + '" data-conv-id="' + esc(c.id) + '">'
+            + '<div class="conv-top">'
+            + '<span class="conv-repo">' + esc(c.repo) + '</span>'
+            + '<span class="conv-badge ' + esc(c.statusCls) + '">' + esc(pickBi(c.badge)) + '</span>'
+            + '</div>'
+            + '<div class="conv-title">' + esc(pickBi(c.title)) + '</div>'
+            + '<div class="conv-sub">' + esc(pickBi(c.sub)) + '</div>'
+            + '</button>';
+        }
+        document.getElementById('convListBox').innerHTML = html;
+      }
+
+      function renderMainColumn() {
+        var conv = findActiveConv();
+        document.getElementById('wsActiveTitle').textContent = pickBi(conv.title);
+        document.getElementById('wsActiveCwd').textContent = conv.cwd;
+        document.getElementById('wsModelSelect').value = conv.model;
+
+        var fltAll = document.getElementById('fltAllBtn');
+        var fltDiff = document.getElementById('fltDiffBtn');
+        fltAll.textContent = t('fltAll');
+        fltDiff.textContent = t('fltDiff');
+        fltAll.classList.toggle('is-active', streamFilter === 'all');
+        fltDiff.classList.toggle('is-active', streamFilter === 'diff');
+
+        var parts = [];
+        if (streamFilter === 'all') {
+          parts.push(
+            '<div class="turn-user">'
+            + (conv.quote ? '<div class="turn-quote">' + esc(conv.quote) + '</div>' : '')
+            + '<div>' + esc(pickBi(conv.userPrompt)) + '</div>'
+            + '</div>'
+          );
+
+          var toolHtml = '<div class="tool-list">';
+          for (var i = 0; i < conv.tools.length; i++) {
+            var tl = conv.tools[i];
+            var open = Boolean(expandedTools[tl.id]);
+            toolHtml += '<div class="tool-box">'
+              + '<button type="button" class="tool-head" data-tool-toggle="' + esc(tl.id) + '">'
+              + '<span class="tool-left">'
+              + '<span class="tool-dot ' + (tl.status === 'run' ? 'is-run' : '') + '"></span>'
+              + '<span class="tool-name">' + esc(tl.name) + '</span>'
+              + '<span class="tool-summary">' + esc(pickBi(tl.summary)) + '</span>'
+              + '</span>'
+              + '<span class="tool-dur">' + esc(tl.dur) + (open ? ' ▾' : ' ▸') + '</span>'
+              + '</button>'
+              + (open ? '<pre class="tool-body">' + esc(tl.output) + '</pre>' : '')
+              + '</div>';
+          }
+          toolHtml += '</div>';
+          parts.push(toolHtml);
+        }
+
+        for (var dIdx = 0; dIdx < conv.diffs.length; dIdx++) {
+          var df = conv.diffs[dIdx];
+          var linesHtml = '';
+          for (var lIdx = 0; lIdx < df.lines.length; lIdx++) {
+            var lnObj = df.lines[lIdx];
+            var rowCls = lnObj.type === 'add' ? 'is-add' : (lnObj.type === 'del' ? 'is-del' : '');
+            var sig = lnObj.type === 'add' ? '+' : (lnObj.type === 'del' ? '-' : ' ');
+            linesHtml += '<div class="d-row ' + rowCls + '">'
+              + '<span class="d-ln">' + esc(lnObj.ln) + '</span>'
+              + '<span class="d-sig">' + sig + '</span>'
+              + '<span>' + esc(lnObj.code) + '</span>'
+              + '</div>';
+          }
+          parts.push(
+            '<div class="diff-card" id="diff-anchor-' + esc(df.id) + '">'
+            + '<div class="diff-head">'
+            + '<span class="diff-path">' + esc(df.file) + '</span>'
+            + '<span class="diff-stats"><span class="stat-add">+' + df.added + '</span><span class="stat-del">-' + df.removed + '</span></span>'
+            + '</div>'
+            + '<div class="diff-lines">' + linesHtml + '</div>'
+            + '</div>'
+          );
+        }
+
+        if (streamFilter === 'all') {
+          parts.push('<div class="turn-assistant">' + pickBi(conv.reply) + '</div>');
+
+          var extras = customTurnsByConv[conv.id] || [];
+          for (var eIdx = 0; eIdx < extras.length; eIdx++) {
+            var ex = extras[eIdx];
+            parts.push('<div class="turn-user"><div>' + esc(ex.q) + '</div></div>');
+            parts.push(
+              '<div class="tool-box">'
+              + '<div class="tool-head">'
+              + '<span class="tool-left"><span class="tool-dot"></span><span class="tool-name">run_command</span><span class="tool-summary">' + esc(t('simToolSummary')) + '</span></span>'
+              + '<span class="tool-dur">0.42 s</span>'
+              + '</div>'
+              + '</div>'
+            );
+            parts.push('<div class="turn-assistant"><p>' + esc(t('simReplyPrefix').replace('{q}', ex.q)) + '</p></div>');
+          }
+        }
+
+        document.getElementById('wsStreamBox').innerHTML = parts.join('');
+
+        var qps = pickBi(conv.quickPrompts) || [];
+        var qpHtml = '';
+        for (var qIdx = 0; qIdx < qps.length; qIdx++) {
+          qpHtml += '<button type="button" class="qp-chip" data-qp="' + esc(qps[qIdx]) + '">' + esc(qps[qIdx]) + '</button>';
+        }
+        document.getElementById('quickPromptRow').innerHTML = qpHtml;
+        document.getElementById('sandboxInput').placeholder = t('inputPlaceholder');
+        document.getElementById('sandboxSendBtn').textContent = t('sendBtn');
+      }
+
+      function renderRightColumn() {
+        var conv = findActiveConv();
+        document.getElementById('lblRightAgents').textContent = t('rightAgents');
+        document.getElementById('lblRightSteps').textContent = t('rightSteps');
+        document.getElementById('lblRightFiles').textContent = t('rightFiles');
+
+        var agents = conv.subagents || [];
+        document.getElementById('agentCountBadge').textContent = String(agents.length);
+        var saHtml = '';
+        for (var i = 0; i < agents.length; i++) {
+          var sa = agents[i];
+          var isOpen = openSubagentId === sa.id;
+          saHtml += '<button type="button" class="subagent-card ' + (isOpen ? 'is-open' : '') + '" data-sa-id="' + esc(sa.id) + '">'
+            + '<div class="sa-top">'
+            + '<span class="sa-role"><span class="tool-dot ' + (sa.status === 'run' ? 'is-run' : '') + '"></span>' + esc(pickBi(sa.role)) + '</span>'
+            + '<span class="sa-meta">' + esc(sa.model) + ' · ' + esc(sa.dur) + '</span>'
+            + '</div>'
+            + '<div class="sa-task">' + esc(pickBi(sa.task)) + '</div>'
+            + (isOpen ? '<div class="sa-report">' + esc(pickBi(sa.report)) + '</div>' : '')
+            + '</button>';
+        }
+        document.getElementById('subagentListBox').innerHTML = saHtml;
+
+        var steps = conv.steps || [];
+        var doneCnt = 0;
+        var stHtml = '';
+        for (var sIdx = 0; sIdx < steps.length; sIdx++) {
+          var st = steps[sIdx];
+          if (st.st === 'done') doneCnt++;
+          var markCls = st.st === 'done' ? 'is-done' : (st.st === 'run' ? 'is-run' : '');
+          var markSym = String(sIdx + 1);
+          stHtml += '<div class="step-row">'
+            + '<span class="step-mark ' + markCls + '">' + markSym + '</span>'
+            + '<span>' + esc(st[lang] || st.en) + '</span>'
+            + '</div>';
+        }
+        document.getElementById('stepProgressBadge').textContent = doneCnt + '/' + steps.length;
+        document.getElementById('stepListBox').innerHTML = stHtml;
+
+        var diffs = conv.diffs || [];
+        document.getElementById('fileCountBadge').textContent = String(diffs.length);
+        var fHtml = '';
+        for (var fIdx = 0; fIdx < diffs.length; fIdx++) {
+          var df = diffs[fIdx];
+          fHtml += '<button type="button" class="file-jump" data-jump-diff="' + esc(df.id) + '">'
+            + '<span>' + esc(df.file.split('/').pop()) + '</span>'
+            + '<span class="diff-stats"><span class="stat-add">+' + df.added + '</span><span class="stat-del">-' + df.removed + '</span></span>'
+            + '</button>';
+        }
+        document.getElementById('fileListBox').innerHTML = fHtml;
+      }
+
+      function renderAll() {
+        renderTopbar();
+        document.getElementById('standbyView').hidden = isDemo;
+        document.getElementById('sandboxView').hidden = !isDemo;
+        if (isDemo) {
+          renderLeftColumn();
+          renderMainColumn();
+          renderRightColumn();
+        } else {
+          renderStandbyView();
+        }
+      }
+
+      function submitSandboxPrompt(rawText) {
+        var txt = String(rawText || '').trim();
+        if (!txt) return;
+        var conv = findActiveConv();
+        if (!customTurnsByConv[conv.id]) customTurnsByConv[conv.id] = [];
+        customTurnsByConv[conv.id].push({ q: txt });
+        streamFilter = 'all';
+        renderMainColumn();
+        var box = document.getElementById('wsStreamBox');
+        if (box) box.scrollTop = box.scrollHeight;
+      }
+
+      // Event Listeners
+      document.addEventListener('click', function (e) {
+        var thBtn = e.target.closest('[data-pick-theme]');
+        if (thBtn) {
+          var tid = thBtn.getAttribute('data-pick-theme');
+          if (window.__AGY_THEME__) window.__AGY_THEME__.set(tid, true);
+          syncThemeButtons(tid);
+          return;
+        }
+        var convBtn = e.target.closest('[data-conv-id]');
+        if (convBtn) {
+          activeConvId = convBtn.getAttribute('data-conv-id');
+          var nextConv = findActiveConv();
+          openSubagentId = (nextConv.subagents && nextConv.subagents[0]) ? nextConv.subagents[0].id : '';
+          renderLeftColumn();
+          renderMainColumn();
+          renderRightColumn();
+          return;
+        }
+        var toolBtn = e.target.closest('[data-tool-toggle]');
+        if (toolBtn) {
+          var toolId = toolBtn.getAttribute('data-tool-toggle');
+          expandedTools[toolId] = !expandedTools[toolId];
+          renderMainColumn();
+          return;
+        }
+        var fltBtn = e.target.closest('[data-stream-filter]');
+        if (fltBtn) {
+          streamFilter = fltBtn.getAttribute('data-stream-filter');
+          renderMainColumn();
+          return;
+        }
+        var saBtn = e.target.closest('[data-sa-id]');
+        if (saBtn) {
+          var sid = saBtn.getAttribute('data-sa-id');
+          openSubagentId = openSubagentId === sid ? '' : sid;
+          renderRightColumn();
+          return;
+        }
+        var jumpBtn = e.target.closest('[data-jump-diff]');
+        if (jumpBtn) {
+          var did = jumpBtn.getAttribute('data-jump-diff');
+          var el = document.getElementById('diff-anchor-' + did);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('is-flash');
+            setTimeout(function () { el.classList.remove('is-flash'); }, 1100);
+          }
+          return;
+        }
+        var qpBtn = e.target.closest('[data-qp]');
+        if (qpBtn) {
+          submitSandboxPrompt(qpBtn.getAttribute('data-qp'));
+          return;
+        }
+      });
+
+      document.getElementById('toggleSandboxBtn').addEventListener('click', function () {
+        setMode(!isDemo);
+      });
+      document.getElementById('openSandboxCta').addEventListener('click', function () {
+        setMode(true);
+      });
+      document.getElementById('langToggleBtn').addEventListener('click', function () {
+        setLang(lang === 'zh' ? 'en' : 'zh');
+      });
+      document.getElementById('convSearchInput').addEventListener('input', renderLeftColumn);
+      document.getElementById('wsModelSelect').addEventListener('change', function (e) {
+        findActiveConv().model = e.target.value;
+      });
+      document.getElementById('sandboxForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var inp = document.getElementById('sandboxInput');
+        submitSandboxPrompt(inp.value);
+        inp.value = '';
+      });
+      document.getElementById('cycleThemeBtn').addEventListener('click', function () {
+        if (window.__AGY_THEME__) {
+          syncThemeButtons(window.__AGY_THEME__.cycle());
+        }
+      });
+
+      window.addEventListener('agy-theme-change', function (e) {
+        if (e && e.detail && e.detail.theme) syncThemeButtons(e.detail.theme);
+      });
+
       function checkHealth(manual) {
         fetch('/health', { cache: 'no-store' })
           .then(function (r) { return r.json(); })
           .then(function (d) {
             if (!d || !d.ok) return;
-            if (d.hostLabel && hostMeta) {
-              hostMeta.textContent = '当前节点：' + d.hostLabel + ' · 零第三方依赖网关在线';
-            }
+            desktopOnlineState.online = Boolean(d.desktopOnline);
+            desktopOnlineState.port = d.port || null;
+            desktopOnlineState.hostLabel = d.hostLabel || '';
+            var dot = document.getElementById('statusDot');
             if (d.desktopOnline) {
               dot.classList.add('is-ready');
-              pollText.textContent = '已检测到本机 Antigravity 桌面客户端在线 (端口 ' + d.port + ')';
               if (!isDemo) {
                 location.replace(buildLiveUrl());
                 return;
               }
-              enterBtn.href = buildLiveUrl();
-              enterBtn.hidden = false;
-              checkBtn.hidden = true;
-              heroDesc.textContent = '本机 Antigravity 桌面客户端当前已在线！你正处于 ?demo=1 主题预览模式，点击下方「进入真实工作台」即可立即接管会话。';
-            } else if (manual) {
-              pollText.textContent = '暂未检测到桌面端进程，请打开 Antigravity 后稍候（每 2.5 秒自动重试）';
+            } else {
+              dot.classList.remove('is-ready');
+              if (manual) {
+                document.getElementById('pollStatusText').textContent = t('pollRetry');
+                return;
+              }
             }
+            renderTopbar();
           })
-          .catch(function () {
-            if (manual) pollText.textContent = '网关连接探测超时，正在自动重试…';
-          });
+          .catch(function () {});
       }
 
-      checkBtn.addEventListener('click', function () { checkHealth(true); });
+      document.getElementById('checkNowBtn').addEventListener('click', function () {
+        checkHealth(true);
+      });
+
+      document.documentElement.setAttribute('lang', lang === 'zh' ? 'zh-CN' : 'en');
+      renderAll();
+      setTimeout(function () {
+        syncThemeButtons(window.__AGY_THEME__ ? window.__AGY_THEME__.get() : (document.documentElement.getAttribute('data-agy-preset') || 'default-light'));
+      }, 30);
       checkHealth(false);
       setInterval(function () { checkHealth(false); }, 2500);
     })();

@@ -10,7 +10,10 @@ import jieba.analyse
 from sqlalchemy import delete, or_, select, text
 from sqlalchemy.orm import Load
 
-from palimpsest.adapters.authorship import OWNER_AUTHORSHIP_KINDS, PRIMARY_AUTHORSHIP_KIND
+from palimpsest.adapters.authorship import (
+    NON_OWNER_AUTHORSHIP_KINDS,
+    PRIMARY_AUTHORSHIP_KIND,
+)
 from palimpsest.core.config import PROJECT_ROOT
 from palimpsest.db.models import Claim, EvidenceItem, Message, Project, Relationship, Topic
 from palimpsest.diary.daily_log import event_state
@@ -83,12 +86,18 @@ def local_encoder():
     return LocalEncoder()
 
 
+def _path_tail_parts(raw: str | None) -> list[str]:
+    return [part for part in re.split(r"[\\/]+", raw or "") if part and not re.fullmatch(r"[A-Za-z]:", part)]
+
+
 def project_name(message: Message) -> str:
     identity = (message.uncertainty or {}).get("source_identity", {})
     cwd = identity.get("cwd")
     if cwd:
-        return Path(cwd).name or "个人记录"
-    directory = Path(message.source_path).parent.name
+        parts = _path_tail_parts(str(cwd))
+        return parts[-1] if parts else "个人记录"
+    src_parts = _path_tail_parts(message.source_path)
+    directory = src_parts[-2] if len(src_parts) >= 2 else ""
     if "-Projects-" in directory or "-projects-" in directory:
         return re.split(r"-[Pp]rojects-", directory)[-1]
     if message.channel_id:
@@ -135,7 +144,8 @@ def build_knowledge(session, *, encoder=None, skip_embeddings: bool = False) -> 
         session.scalars(
             select(Message.day_shanghai)
             .where(
-                Message.authorship_kind.in_(OWNER_AUTHORSHIP_KINDS),
+                Message.authorship_kind.is_not(None),
+                Message.authorship_kind.not_in(NON_OWNER_AUTHORSHIP_KINDS),
                 Message.excluded_from_diary.is_(False),
                 Message.day_shanghai.is_not(None),
             )
@@ -375,9 +385,11 @@ def knowledge_graph(session, *, include_relationships: bool = True):
                 "JOIN evidence_items evidence ON evidence.id=vectors.evidence_id "
                 "JOIN messages message ON message.id=evidence.message_id "
                 "WHERE evidence.invalidated_at IS NULL "
-                "AND message.authorship_kind IN ('primary_user', 'muki') "
+                "AND message.authorship_kind IS NOT NULL "
+                "AND NOT (message.authorship_kind = ANY(:non_owner_kinds)) "
                 "AND NOT message.excluded_from_diary"
-            )
+            ),
+            {"non_owner_kinds": sorted(NON_OWNER_AUTHORSHIP_KINDS)},
         ).scalar(),
         "grouping_note": "项目和话题分组是可追溯推断；状态只描述原话，不替用户宣布完成。",
     }
@@ -431,7 +443,8 @@ def _lexical_answer_question(session, question: str) -> dict:
         select(EvidenceItem.id, EvidenceItem.excerpt, Message.id, EvidenceItem.day_shanghai)
         .join(Message, Message.id == EvidenceItem.message_id)
         .where(
-            Message.authorship_kind.in_(OWNER_AUTHORSHIP_KINDS),
+            Message.authorship_kind.is_not(None),
+            Message.authorship_kind.not_in(NON_OWNER_AUTHORSHIP_KINDS),
             Message.excluded_from_diary.is_(False),
             EvidenceItem.invalidated_at.is_(None),
             or_(*filters),
@@ -495,12 +508,13 @@ def answer_question(session, question: str, *, encoder=None):
             FROM evidence_vectors vectors
             JOIN evidence_items evidence ON evidence.id=vectors.evidence_id
             JOIN messages message ON message.id=evidence.message_id
-            WHERE message.authorship_kind IN ('primary_user', 'muki')
+            WHERE message.authorship_kind IS NOT NULL
+              AND NOT (message.authorship_kind = ANY(:non_owner_kinds))
               AND NOT message.excluded_from_diary
               AND evidence.invalidated_at IS NULL
             ORDER BY vectors.embedding <=> CAST(:vector AS vector) LIMIT 8
         """),
-            {"vector": str(vector)},
+            {"vector": str(vector), "non_owner_kinds": sorted(NON_OWNER_AUTHORSHIP_KINDS)},
         ).all()
     except Exception:
         session.rollback()

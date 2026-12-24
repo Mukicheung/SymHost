@@ -15,9 +15,10 @@ struct LoginView: View {
             VStack(spacing: 28) {
                 VStack(spacing: 14) {
                     AppMark(size: 84)
-                    Text("AI 工作台").font(.largeTitle.weight(.bold))
-                    Text("反重力实时会话、短视频审片与全屋机房")
+                    Text("SymHost Cockpit").font(.largeTitle.weight(.bold))
+                    Text("AI 小镇随身总控 · 多机会话、可插拔工作流与实时算力")
                         .font(.body).foregroundStyle(T.sub)
+                        .multilineTextAlignment(.center)
                 }
                 .padding(.top, 56)
 

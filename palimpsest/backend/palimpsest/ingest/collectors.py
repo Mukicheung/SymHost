@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows compatibility
+    fcntl = None  # type: ignore[assignment]
 import hashlib
 import json
 import os
@@ -247,7 +250,8 @@ def collect_all(session) -> dict:
     lock_path = settings.data_root / "run" / "collector.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        if fcntl is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
         remotes_root = settings.data_root / "sources" / "remote"
         remote_res = sync_configured_remotes(remotes_root, settings.remote_hosts)
         metabot_res = collect_metabot(settings.data_root / "sources" / "metabot")
@@ -314,7 +318,7 @@ def collect_all(session) -> dict:
         if isinstance(remote_res.get("hosts"), dict):
             for alias, host_info in remote_res["hosts"].items():
                 r_host = str(host_info.get("host") or f"{alias}.local")
-                r_home = str(host_info.get("remote_home") or "").rstrip("/")
+                r_home = str(host_info.get("remote_home") or "").rstrip("/\\")
                 mirror = remotes_root / alias
                 specs.extend(
                     [

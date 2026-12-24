@@ -1,6 +1,5 @@
 export type AuthorshipKind =
   | "primary_user"
-  | "muki"
   | "assistant"
   | "tool"
   | "system"

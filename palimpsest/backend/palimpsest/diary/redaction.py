@@ -4,7 +4,9 @@ import json
 import re
 from pathlib import Path
 
-HOME_PATH_RE = re.compile(r"(?:/Users|/home)/[A-Za-z0-9._-]+(?P<rest>(?:/[^\s'\"<>]+)?)")
+HOME_PATH_RE = re.compile(
+    r"(?:(?:/Users|/home)/[A-Za-z0-9._-]+|[A-Za-z]:[\\/]+Users[\\/]+[A-Za-z0-9._-]+)(?P<rest>(?:[\\/][^\s'\"<>]+)?)"
+)
 SECRET_PATTERNS = [
     re.compile(r"\bsk-[A-Za-z0-9_-]{8,}\b"),
     re.compile(r"(?i)\bauthorization\s*:\s*bearer\s+[A-Za-z0-9._~+/=-]{8,}"),

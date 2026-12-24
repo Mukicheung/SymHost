@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""AI 小镇桌面日光亮色总控台 v4 后端服务（默认监听 :8880）。
+"""SymHost Cockpit · AI 小镇桌面日光亮色总控台 v4 后端服务（默认监听 :8880）。
 
-零私人拓扑硬编码：
-- 默认无需任何外部配置，启动即自动探测并展示当前本机 Mac 的 CPU / 统一内存 / GPU / 磁盘分区、
-  用户级 LaunchAgents 守护进程、本机 Antigravity 实时会话与本地项目工作区；
-- 多机用户复制 ../config/hosts.example.json 为 ../config/hosts.json 即可扩展 2~N 台 Mac / Windows GPU / Linux / NAS 集群！
+零私人拓扑硬编码 & 空机友好：
+- 默认无需任何外部配置，启动即自动探测并展示当前本机的 CPU / 内存 / GPU / 磁盘分区、
+  用户级 LaunchAgents 守护进程、本机 AI 实时会话与本地项目工作区（自动探测 ~/Projects、~/code、~/dev、~/workspace、~/github）；
+- 支持 `--demo` 启动参数，且在本机尚无任何 AI 会话记录（0 会话）时自动加载 `ios/AITown/Resources/Demo/demo_*.json`
+  合成演示数据，前端顶栏可一键切换「演示数据 / 本机实况」与「EN / 中文」双语界面；
+- 多机用户复制 ../config/hosts.example.json 为 ../config/hosts.json 即可扩展 2~N 台 Mac / Windows GPU / Linux / NAS 集群。
 
 用法：
-  python3 server.py [端口，默认 8880]
+  python3 server.py [端口，默认 8880] [--port 8880] [--demo]
 """
 from __future__ import annotations
 
+import datetime as dt
 import glob
 import json
 import os
@@ -30,6 +33,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
+DEMO_DIR = HERE.parent / "ios" / "AITown" / "Resources" / "Demo"
 FLEET_DIR = HERE.parent / "fleet"
 if str(FLEET_DIR) not in sys.path:
     sys.path.insert(0, str(FLEET_DIR))
@@ -41,7 +45,30 @@ try:
 except Exception:
     fleet_agent = None
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("TOWN_PORT", os.environ.get("PORT", "8880")))
+
+def _parse_cli_args(argv: list[str]) -> tuple[int, bool]:
+    port = int(os.environ.get("TOWN_PORT", os.environ.get("PORT", "8880")))
+    force_demo = os.environ.get("AITOWN_DEMO", "").strip().lower() in ("1", "true", "yes")
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--demo":
+            force_demo = True
+        elif arg == "--port" and i + 1 < len(argv):
+            port = int(argv[i + 1])
+            i += 1
+        elif arg.startswith("--port="):
+            port = int(arg.split("=", 1)[1])
+        elif arg in ("-h", "--help"):
+            print("Usage: python3 server.py [PORT] [--port PORT] [--demo]")
+            raise SystemExit(0)
+        elif arg.isdigit():
+            port = int(arg)
+        i += 1
+    return port, force_demo
+
+
+PORT, FORCE_DEMO = _parse_cli_args(sys.argv[1:])
 CACHE_DIR = Path(os.environ.get("AITOWN_CONSOLE_CACHE", str(Path.home() / ".cache" / "aitown-web-console")))
 LAST_SEEN = CACHE_DIR / "last_seen.json"
 CATALOG = HERE / "catalog.json" if (HERE / "catalog.json").is_file() else (HERE / "catalog.example.json")
@@ -55,6 +82,39 @@ CONFIG_CANDIDATES = [
 
 REMOTE_PY = 'for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do [ -x "$p" ] && exec "$p" -; done'
 SKILL_CALL_RE = re.compile(r'(?:Path"?:\s*"[^"]*?/skills/|python3?\s+[^\n"]*?/skills/)([a-zA-Z0-9_-]+)/')
+
+
+def detect_default_projects_dir() -> str:
+    """优先使用 AITOWN_PROJECTS_DIR；若 ~/Projects 不存在或为空，自动探测 ~/code、~/dev、~/workspace、~/github。"""
+    explicit = os.environ.get("AITOWN_PROJECTS_DIR", "").strip()
+    if explicit:
+        return explicit
+    home = Path.home()
+    candidates = [
+        home / "Projects",
+        home / "projects",
+        home / "code",
+        home / "Code",
+        home / "dev",
+        home / "workspace",
+        home / "github",
+        home / "GitHub",
+    ]
+    first_existing: Path | None = None
+    for cand in candidates:
+        if cand.is_dir():
+            if first_existing is None:
+                first_existing = cand
+            try:
+                has_sub = any(
+                    child.is_dir() and not child.name.startswith((".", "_"))
+                    for child in cand.iterdir()
+                )
+                if has_sub:
+                    return str(cand)
+            except OSError:
+                continue
+    return str(first_existing or (home / "Projects"))
 
 
 def detect_local_hardware() -> tuple[str, str, str]:
@@ -111,6 +171,8 @@ def load_topology_config() -> dict:
             try:
                 cfg = json.loads(p.read_text(encoding="utf-8"))
                 if isinstance(cfg, dict) and cfg.get("hosts"):
+                    if not cfg.get("projects_dir"):
+                        cfg["projects_dir"] = detect_default_projects_dir()
                     return cfg
             except Exception:
                 pass
@@ -130,7 +192,7 @@ def load_topology_config() -> dict:
                 pass
 
     return {
-        "projects_dir": os.environ.get("AITOWN_PROJECTS_DIR", "~/Projects"),
+        "projects_dir": detect_default_projects_dir(),
         "fleet_url": os.environ.get("AITOWN_FLEET_URL", ""),
         "hub_url": os.environ.get("AITOWN_HUB_URL", ""),
         "launchd_prefixes": [],
@@ -156,7 +218,7 @@ def load_topology_config() -> dict:
 
 
 CFG = load_topology_config()
-PROJECTS_DIR = Path(os.path.expanduser(str(CFG.get("projects_dir") or "~/Projects")))
+PROJECTS_DIR = Path(os.path.expanduser(str(CFG.get("projects_dir") or detect_default_projects_dir())))
 HOSTS: list[dict] = CFG.get("hosts") or []
 HUB_BASE = str(CFG.get("hub_url") or "").rstrip("/")
 
@@ -164,6 +226,333 @@ lock = threading.Lock()
 cache: dict = {"world": None, "t": 0}
 live: dict = {"data": None}
 skill_cache: dict = {"data": None}
+
+
+def _read_demo_json(name: str) -> dict | list:
+    fp = DEMO_DIR / f"demo_{name}.json"
+    if not fp.is_file():
+        return {}
+    try:
+        return json.loads(fp.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _normalize_demo_img(raw_img: str) -> str:
+    s = str(raw_img or "mac-studio").strip()
+    if s.startswith("/"):
+        return s
+    if not s.endswith((".webp", ".png", ".jpg", ".svg")):
+        s += ".webp"
+    return f"/v3/assets/{s}"
+
+
+def build_demo_bundle() -> dict:
+    """加载 ios/AITown/Resources/Demo/demo_*.json 并适配为 Web Console v4 完整合成演示数据集。"""
+    now = time.time()
+    now_ms = int(now * 1000)
+
+    raw_town = _read_demo_json("town")
+    if not isinstance(raw_town, dict):
+        raw_town = {}
+    raw_live = _read_demo_json("live")
+    if not isinstance(raw_live, dict):
+        raw_live = {}
+    raw_sess_list = _read_demo_json("sessions_list")
+    if not isinstance(raw_sess_list, dict):
+        raw_sess_list = {}
+    raw_sess_detail = _read_demo_json("session_detail")
+    if not isinstance(raw_sess_detail, dict):
+        raw_sess_detail = {}
+    raw_usage = _read_demo_json("usage")
+    if not isinstance(raw_usage, dict):
+        raw_usage = {}
+    raw_caps = _read_demo_json("capabilities")
+    if not isinstance(raw_caps, dict):
+        raw_caps = {}
+    raw_projs = _read_demo_json("projects")
+    if not isinstance(raw_projs, dict):
+        raw_projs = {}
+    raw_sched = _read_demo_json("schedule")
+    if not isinstance(raw_sched, dict):
+        raw_sched = {}
+    raw_tickets = _read_demo_json("tickets")
+    if not isinstance(raw_tickets, dict):
+        raw_tickets = {}
+
+    nodes = []
+    node_name_map: dict[str, str] = {}
+    for idx, n in enumerate(raw_town.get("nodes") or []):
+        nid = n.get("id") or f"node-{idx + 1}"
+        n_kind = "mac" if n.get("kind") in ("mac", "linux") else (n.get("kind") or "mac")
+        node_name_map[nid] = n.get("name") or nid
+        nodes.append({
+            **n,
+            "id": nid,
+            "code": n.get("code") or ("LC" if n.get("local") else f"N{idx + 1}"),
+            "kind": n_kind,
+            "img": _normalize_demo_img(n.get("img") or "mac-studio"),
+            "fans": n.get("fans") or [],
+            "nas": int(n.get("nas") or 0),
+        })
+
+    def _norm_fleet_map(fmap: dict) -> dict:
+        out_f: dict = {}
+        for fid, entry in (fmap or {}).items():
+            if not isinstance(entry, dict):
+                continue
+            ov = entry.get("ov") or {}
+            cpu_v = ov.get("cpu", 18)
+            mem_pair = ov.get("mem") if isinstance(ov.get("mem"), list) and len(ov.get("mem")) == 2 else [11.2, 24.0]
+            gpu_v = ov.get("gpu", 6)
+            mem_pct = round((float(mem_pair[0]) / max(1.0, float(mem_pair[1]))) * 100, 1)
+            out_f[fid] = {
+                **entry,
+                "kind": "mac" if entry.get("kind") in ("mac", "linux") else (entry.get("kind") or "mac"),
+                "img": _normalize_demo_img(entry.get("img") or "mac-studio"),
+                "stats": [
+                    {"label": "CPU", "value": cpu_v, "unit": "%", "note": "实时负载", "meter": cpu_v},
+                    {"label": "内存", "value": mem_pair[0], "unit": f"/ {int(mem_pair[1])} GB", "note": "系统内存", "meter": mem_pct},
+                    {"label": "GPU", "value": gpu_v, "unit": "%", "note": "图形核心", "meter": gpu_v},
+                    {"label": "磁盘可用", "value": 297 if fid == "local" else 620, "unit": "GB", "note": "系统卷", "meter": None},
+                ],
+            }
+        return out_f
+
+    fleet_map = _norm_fleet_map(raw_live.get("fleet") or raw_town.get("fleet") or {})
+
+    age_offsets_ms = [45_000, 18 * 60_000, 2 * 3600_000]
+    source_labels = {"antigravity": "Antigravity", "codex": "Codex CLI", "claude": "Claude Code"}
+    demo_sessions = []
+    for idx, s in enumerate(raw_sess_list.get("sessions") or []):
+        sid = s.get("sid") or f"demo-session-{idx + 1}"
+        cwd = str(s.get("cwd") or "")
+        proj = cwd.rstrip("/").split("/")[-1] if cwd else ""
+        src = str(s.get("source") or "antigravity").lower()
+        mid = s.get("machine") or "local"
+        offset = age_offsets_ms[idx] if idx < len(age_offsets_ms) else (idx + 1) * 3600_000
+        demo_sessions.append({
+            "sid": sid,
+            "agent": source_labels.get(src, s.get("source") or "Antigravity"),
+            "title": s.get("title") or "示例工程会话",
+            "status": s.get("status") or ("busy" if idx == 0 else "idle"),
+            "machine": mid,
+            "machineName": node_name_map.get(mid, mid),
+            "project": proj,
+            "model": s.get("model") or "gemini-4-carbon-medium",
+            "lastActivity": now_ms - offset,
+        })
+
+    busy_cnt = sum(1 for s in demo_sessions if s["status"] == "busy")
+    sessions_payload = {
+        "counts": {"busy": busy_cnt, "sessions24h": len(demo_sessions), "total": len(demo_sessions)},
+        "updatedAt": now_ms,
+        "sessions": demo_sessions,
+    }
+
+    base_detail_msgs = []
+    for m in (raw_sess_detail.get("msgs") or []):
+        if isinstance(m, dict) and m.get("text"):
+            base_detail_msgs.append({
+                "role": "user" if m.get("role") == "user" else "assistant",
+                "text": str(m["text"]),
+                "time": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now - 120)),
+            })
+
+    ts_fmt = lambda sec_ago: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now - sec_ago))
+    previews_by_sid: dict[str, dict] = {}
+    for idx, s in enumerate(demo_sessions):
+        sid = s["sid"]
+        if idx == 0:
+            msgs = [
+                {
+                    "role": "user",
+                    "text": "把列表查询接口从 OFFSET 分页重构为基于 (created_at, id) 复合索引的游标分页，补齐细粒度缓存失效钩子并跑通并发边界单测。",
+                    "time": ts_fmt(420),
+                },
+                {
+                    "role": "assistant",
+                    "text": "已定位 `src/routes/pagination.ts` 与 `src/cache/cache_store.ts`。已完成双向游标编解码器与租户前缀分片缓存失效钩子，10 万行数据集深翻页 P99 延迟由 148 ms 降至 6.4 ms，正在运行并发翻页集成测试（4/5）。",
+                    "time": ts_fmt(90),
+                },
+                *base_detail_msgs,
+            ]
+        elif idx == 1:
+            msgs = [
+                {
+                    "role": "user",
+                    "text": "核查深色主题下 18 个通用表单、抽屉与焦点环控件的 WCAG AA 对比度，消除硬编码浅色边框。",
+                    "time": ts_fmt(1500),
+                },
+                {
+                    "role": "assistant",
+                    "text": "已完成全部 18 个通用控件的语义 Token 替换与键盘 `:focus-visible` 双层高对比焦点环校验，亮色与曜石深色双主题视觉回归测试全部通过。",
+                    "time": ts_fmt(1120),
+                },
+            ]
+        else:
+            msgs = [
+                {
+                    "role": "user",
+                    "text": "汇总 memory-index 仓库的接口契约与增量索引回归测试结果，输出耗时与覆盖率对比摘要。",
+                    "time": ts_fmt(7600),
+                },
+                {
+                    "role": "assistant",
+                    "text": "142 项接口契约与 CJK Bigram + FTS5 混合检索用例全部通过（0 失败），增量同步游标吞吐提升 3.2 倍，单次检索中位耗时 2.8 ms。",
+                    "time": ts_fmt(7240),
+                },
+            ]
+        previews_by_sid[sid] = {
+            "ok": True,
+            "sid": sid,
+            "title": s["title"],
+            "agent": s["agent"],
+            "project": s["project"],
+            "totalTurns": len(msgs),
+            "messages": msgs,
+            "demoMode": True,
+        }
+
+    # 将 demo_usage.json 的日期动态对齐到最近 7 天（升序排列，最后一天为今日）
+    raw_days = list(raw_usage.get("days") or [])
+    raw_days_rev = list(reversed(raw_days[:7])) if raw_days else []
+    today_date = dt.date.today()
+    usage_days = []
+    for i, d in enumerate(raw_days_rev):
+        day_dt = today_date - dt.timedelta(days=(len(raw_days_rev) - 1 - i))
+        usage_days.append({
+            **d,
+            "date": day_dt.isoformat(),
+            "partial": (i == len(raw_days_rev) - 1),
+        })
+    usage_payload = {
+        **raw_usage,
+        "generated": now_ms,
+        "days": usage_days,
+        "demoMode": True,
+    }
+
+    # 标准化排班时间轴分钟偏移
+    now_dt = dt.datetime.fromtimestamp(now)
+    cur_min = now_dt.hour * 60 + now_dt.minute
+    sched_items = []
+    for it in (raw_sched.get("items") or []):
+        mins: list[int] = []
+        texts: list[str] = []
+        for t_val in (it.get("times") or []):
+            if isinstance(t_val, int):
+                mins.append(t_val)
+                texts.append(Z.hhmm(t_val))
+            elif isinstance(t_val, str) and ":" in t_val:
+                hh_s, mm_s = t_val.split(":", 1)
+                if hh_s.isdigit() and mm_s.isdigit():
+                    m_num = int(hh_s) * 60 + int(mm_s)
+                    mins.append(m_num)
+                    texts.append(Z.hhmm(m_num))
+        if not mins:
+            continue
+        nxt = [m for m in mins if m > cur_min]
+        last_raw = it.get("last")
+        last_obj = {"ts": int(last_raw), "text": "正常完成"} if isinstance(last_raw, (int, float)) else (last_raw or {"ts": int(now - 3600), "text": "正常完成"})
+        sched_items.append({
+            "source": it.get("source", "launchd"),
+            "unit": f"{it.get('machine', 'local')}:{it.get('unit', 'job')}",
+            "name": it.get("name") or "定时任务",
+            "job": it.get("job") or it.get("name") or "定时任务",
+            "machine": it.get("machine") or "local",
+            "times": mins,
+            "times_text": texts,
+            "next_text": f"今天 {Z.hhmm(nxt[0])}" if nxt else f"明天 {Z.hhmm(mins[0])}",
+            "last": last_obj,
+            "state": "on",
+            "state_text": "在岗",
+        })
+
+    sched_patrols = [
+        {
+            "unit": "local:com.example.aitown.gate",
+            "name": "移动同步网关健康探针",
+            "job": "移动同步网关健康探针",
+            "machine": "local",
+            "schedule": "每 5 分钟",
+            "today": {"n": max(1, cur_min // 5), "basis": "每 5 分钟"},
+            "state": "on",
+        },
+        {
+            "unit": "linux-box:ci-runner.service",
+            "name": "远程构建队列轮询器",
+            "job": "远程构建队列轮询器",
+            "machine": "linux-box",
+            "schedule": "每 10 分钟",
+            "today": {"n": max(1, cur_min // 10), "basis": "每 10 分钟"},
+            "state": "on",
+        },
+    ]
+    schedule_payload = {
+        "items": sched_items,
+        "patrols": sched_patrols,
+        "sleep": {"status": "演示模式排班数据"},
+        "generated": int(now),
+        "demoMode": True,
+    }
+
+    projs_out = []
+    for p in (raw_projs.get("projects") or []):
+        pid = p.get("id") or p.get("name") or "proj"
+        matched_units = ["local:com.example.aitown.gate"] if pid == "api-gateway" else ["linux-box:ci-runner.service"]
+        projs_out.append({
+            **p,
+            "id": pid,
+            "status": "活跃开发" if p.get("status") == "active" else (p.get("status") or "活跃开发"),
+            "last_change": int(now - 1800),
+            "units": matched_units,
+            "units_on": len(matched_units),
+            "sick": [],
+        })
+
+    tickets_out = []
+    for t in (raw_tickets.get("tickets") or []):
+        raw_m = t.get("messages")
+        msgs_arr = raw_m if isinstance(raw_m, list) else [
+            {"ts": now_ms - 3600_000, "dir": "in", "text": t.get("title") or "客户端功能迭代"},
+            {"ts": now_ms - 1200_000, "dir": "out", "text": "已完成实现并通过模拟器回归测试。"},
+        ]
+        tickets_out.append({
+            **t,
+            "created": now_ms - 3600_000,
+            "started": now_ms - 3600_000,
+            "updated": now_ms - 1200_000,
+            "stage": "完成" if t.get("stage") == "已完成" else (t.get("stage") or "完成"),
+            "messages": msgs_arr,
+        })
+
+    town_payload = {
+        **raw_town,
+        "nodes": nodes,
+        "fleet": fleet_map,
+        "sessions": sessions_payload,
+        "collected": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "collect_seconds": 0.01,
+    }
+    live_payload = {
+        "hw": raw_live.get("hw") or {},
+        "fleet": fleet_map,
+        "sessions": sessions_payload,
+        "time": int(now),
+    }
+
+    return {
+        "town": town_payload,
+        "live": live_payload,
+        "fleet": {"machines": list(fleet_map.values()), "t": now},
+        "usage": usage_payload,
+        "capabilities": {**raw_caps, "generated": int(now), "demoMode": True},
+        "projects": {"projects": projs_out, "generated": int(now), "demoMode": True},
+        "schedule": schedule_payload,
+        "tickets": {**raw_tickets, "tickets": tickets_out, "generated": int(now), "demoMode": True},
+        "previews": previews_by_sid,
+    }
 
 
 def sh(cmd: list[str], timeout: int = 20, stdin: str | None = None, env: dict | None = None) -> tuple[int, str]:
@@ -379,6 +768,11 @@ def collect_fleet(sess_summary: dict | None = None) -> dict:
     return out
 
 
+WORKSPACE_STRIP_RE = re.compile(r"@\[[^\]\r\n]+\]\s*")
+SESSION_PATH_INDEX: dict[str, tuple[str, str, str, str]] = {}
+SECRET_REDACT_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|xox[baprs]-[0-9A-Za-z-]{15,})\b")
+
+
 def scan_local_antigravity_sessions() -> dict:
     """零外部依赖扫描本机 Antigravity / Claude Code / Codex CLI 会话目录，支持点击实时预览消息流。"""
     home = Path.home()
@@ -452,7 +846,7 @@ def scan_local_antigravity_sessions() -> dict:
                     if not project:
                         cwd_v = d.get("cwd") or (d.get("payload") if isinstance(d.get("payload"), dict) else {}).get("cwd")
                         if isinstance(cwd_v, str) and cwd_v.strip():
-                            project = os.path.basename(cwd_v.rstrip("/"))
+                            project = os.path.basename(cwd_v.replace("\\", "/").rstrip("/"))
                     raw_c = ""
                     if d.get("type") in ("USER_INPUT", "user"):
                         msg_obj = d.get("message") if isinstance(d.get("message"), dict) else {}
@@ -463,7 +857,7 @@ def scan_local_antigravity_sessions() -> dict:
                     if raw_c:
                         m_tag = re.search(r"@\[([^\]\r\n]+)\]", raw_c)
                         if m_tag:
-                            project = os.path.basename(m_tag.group(1).rstrip("/"))
+                            project = os.path.basename(m_tag.group(1).replace("\\", "/").rstrip("/"))
                             raw_c = WORKSPACE_STRIP_RE.sub("", raw_c).strip()
                         raw_c = re.sub(r"<[^>]+>", " ", raw_c)
                         raw_c = re.sub(r"\s+", " ", raw_c).strip()
@@ -496,17 +890,20 @@ def scan_local_antigravity_sessions() -> dict:
     }
 
 
-SESSION_PATH_INDEX: dict[str, tuple[str, str, str, str]] = {}
-SECRET_REDACT_RE = re.compile(r"\b(?:AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|xox[baprs]-[0-9A-Za-z-]{15,})\b")
-
-
-def read_session_preview(sid: str, limit: int = 16) -> dict:
+def read_session_preview(sid: str, limit: int = 16, use_demo: bool = False) -> dict:
     if not sid or not re.match(r"^[A-Za-z0-9._-]+$", sid):
         return {"ok": False, "sid": sid, "messages": []}
+    if use_demo:
+        demo_previews = build_demo_bundle().get("previews") or {}
+        if sid in demo_previews:
+            return demo_previews[sid]
     if sid not in SESSION_PATH_INDEX:
         scan_local_antigravity_sessions()
     entry = SESSION_PATH_INDEX.get(sid)
     if not entry:
+        demo_previews = build_demo_bundle().get("previews") or {}
+        if sid in demo_previews:
+            return demo_previews[sid]
         for b_dir in (".gemini/antigravity/brain", ".gemini/antigravity-cli/brain"):
             cand = Path.home() / b_dir / sid / ".system_generated/logs/transcript.jsonl"
             if cand.is_file():
@@ -592,9 +989,6 @@ def collect_local_usage(days: int = 14) -> dict:
     return empty
 
 
-WORKSPACE_STRIP_RE = re.compile(r"@\[[^\]\r\n]+\]\s*")
-
-
 def agy_sessions() -> dict:
     return scan_local_antigravity_sessions()
 
@@ -662,11 +1056,12 @@ def readme_line(d: Path) -> str:
 
 def scan_workspace_projects() -> tuple[list[dict], list]:
     out = []
-    if not PROJECTS_DIR.is_dir():
+    target_dir = PROJECTS_DIR if PROJECTS_DIR.is_dir() else Path(os.path.expanduser(detect_default_projects_dir()))
+    if not target_dir.is_dir():
         return out, []
     now = time.time()
     try:
-        entries = sorted(PROJECTS_DIR.iterdir(), key=lambda p: p.name.lower())
+        entries = sorted(target_dir.iterdir(), key=lambda p: p.name.lower())
     except OSError:
         return out, []
     for d in entries:
@@ -739,7 +1134,8 @@ def build_crew(world: dict, issues: dict, catalog: dict) -> tuple[list[dict], di
     stale = set(world.get("stale") or [])
     standby = set(world.get("standby") or [])
     for u in units:
-        cat = catalog.get(u["key"]) or catalog.get(u["id"]) or {}
+        cat_raw = catalog.get(u["key"]) or catalog.get(u["id"]) or {}
+        cat = {"name": cat_raw} if isinstance(cat_raw, str) else (cat_raw if isinstance(cat_raw, dict) else {})
         u["name"] = cat.get("name") or u["key"]
         u["job"] = cat.get("job") or cat.get("name") or u["key"]
         u["desc"] = cat.get("desc") or ""
@@ -840,6 +1236,26 @@ def collect_world_once() -> None:
         cache["t"] = time.time()
 
 
+def current_local_session_count() -> int:
+    sess = (live.get("data") or {}).get("sessions") or ((cache.get("world") or {}).get("sessions")) or {}
+    return int(((sess.get("counts") or {}).get("total")) or 0)
+
+
+def resolve_demo_flag(query_str: str) -> tuple[bool, bool, int]:
+    """返回 (use_demo, auto_demo, local_session_count)。支持 ?demo=1 / ?demo=0 / ?mode=demo|live 显式覆盖。"""
+    qs = urllib.parse.parse_qs(query_str)
+    demo_param = (qs.get("demo") or [""])[0].strip().lower()
+    mode_param = (qs.get("mode") or [""])[0].strip().lower()
+    local_cnt = current_local_session_count()
+    auto_demo = (not FORCE_DEMO) and (local_cnt == 0)
+
+    if demo_param in ("1", "true", "yes") or mode_param == "demo":
+        return True, auto_demo, local_cnt
+    if demo_param in ("0", "false", "no") or mode_param == "live":
+        return False, auto_demo, local_cnt
+    return bool(FORCE_DEMO or local_cnt == 0), auto_demo, local_cnt
+
+
 def live_loop() -> None:
     while True:
         time.sleep(5)
@@ -932,7 +1348,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_raw(*hub_call("POST", path, body))
 
     def do_GET(self) -> None:
-        path = self.path.split("?")[0]
+        parsed_url = urllib.parse.urlsplit(self.path)
+        path = parsed_url.path
+        use_demo, auto_demo, local_cnt = resolve_demo_flag(parsed_url.query)
+
         if HUB_GET.match(path):
             return self.send_raw(*hub_call("GET", path))
         if path == "/version":
@@ -942,7 +1361,25 @@ class Handler(SimpleHTTPRequestHandler):
         if path in ("/", "/index.html"):
             return self.send_raw(200, self.resolve_index_bytes(), "text/html; charset=utf-8")
 
+        if path == "/api/mode":
+            return self.send_json({
+                "demoMode": use_demo,
+                "autoDemo": auto_demo,
+                "forceDemo": FORCE_DEMO,
+                "localSessionCount": local_cnt,
+                "projectsDir": str(PROJECTS_DIR),
+            })
+
         if path in ("/api/tickets", "/api/capabilities", "/api/projects", "/api/schedule"):
+            if use_demo:
+                bundle = build_demo_bundle()
+                key_map = {
+                    "/api/tickets": "tickets",
+                    "/api/capabilities": "capabilities",
+                    "/api/projects": "projects",
+                    "/api/schedule": "schedule",
+                }
+                return self.send_json(bundle[key_map[path]])
             with lock:
                 w = cache["world"]
             if w is None:
@@ -963,26 +1400,46 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 d = Z.schedule(units, None, now)
             d["generated"] = int(now)
+            d["demoMode"] = False
             return self.send_json(d)
 
         if path == "/api/live":
-            return self.send_json(live["data"] or {"loading": True})
+            if use_demo:
+                lv = build_demo_bundle()["live"]
+                return self.send_json({**lv, "demoMode": True, "autoDemo": auto_demo, "localSessionCount": local_cnt})
+            base_lv = live["data"]
+            if not base_lv:
+                return self.send_json({"loading": True})
+            return self.send_json({**base_lv, "demoMode": False, "autoDemo": auto_demo, "localSessionCount": local_cnt})
 
         if path == "/api/fleet":
+            if use_demo:
+                return self.send_json(build_demo_bundle()["fleet"])
             fl_map = ((live.get("data") or {}).get("fleet") or {})
             if not fl_map and cache.get("world"):
                 fl_map = cache["world"].get("fleet") or {}
             return self.send_json({"machines": list(fl_map.values()), "t": time.time()})
 
         if path == "/api/usage":
+            if use_demo:
+                return self.send_json(build_demo_bundle()["usage"])
             return self.send_json(collect_local_usage(14))
 
         if path == "/api/session-preview":
-            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            qs = urllib.parse.parse_qs(parsed_url.query)
             sid = (qs.get("sid") or qs.get("id") or [""])[0].strip()
-            return self.send_json(read_session_preview(sid, 16))
+            return self.send_json(read_session_preview(sid, 16, use_demo=use_demo))
 
         if path in ("/api/world", "/api/town"):
+            if use_demo:
+                tw = build_demo_bundle()["town"]
+                return self.send_json({
+                    **tw,
+                    "demoMode": True,
+                    "autoDemo": auto_demo,
+                    "forceDemo": FORCE_DEMO,
+                    "localSessionCount": local_cnt,
+                })
             with lock:
                 w = cache["world"]
             if w is None:
@@ -995,7 +1452,17 @@ class Handler(SimpleHTTPRequestHandler):
             pub = {k: v for k, v in w.items() if k not in ("raw", "extra")}
             pub["sessions"] = (live.get("data") or {}).get("sessions") or w.get("sessions")
             hl = {"issues": {}, "latest": None, "mtime": None}
-            return self.send_json({**pub, "health": hl, "catalog": cat, "crew": units, "machines": machines})
+            return self.send_json({
+                **pub,
+                "health": hl,
+                "catalog": cat,
+                "crew": units,
+                "machines": machines,
+                "demoMode": False,
+                "autoDemo": auto_demo,
+                "forceDemo": FORCE_DEMO,
+                "localSessionCount": local_cnt,
+            })
 
         super().do_GET()
 

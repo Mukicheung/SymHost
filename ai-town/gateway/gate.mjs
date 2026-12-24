@@ -391,29 +391,59 @@ function tokenOf(req) {
   }
   return '';
 }
-/** 返回 { key, rec } 或 null */
+function isDirectLoopbackRequest(req) {
+  if (
+    req.headers['cf-connecting-ip'] ||
+    req.headers['cf-ray'] ||
+    req.headers['x-forwarded-for'] ||
+    req.headers['x-forwarded-host'] ||
+    req.headers['x-real-ip'] ||
+    req.headers['x-real-client-ip']
+  ) {
+    return false;
+  }
+  const ra = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+  return ra === '127.0.0.1' || ra === '::1';
+}
+
+/** 返回 { key, rec } 或 null（本机 127.0.0.1 / ::1 回环请求默认免密放行，局域网与公网仍走口令鉴权） */
 function auth(req) {
   const tok = tokenOf(req);
-  if (!tok || tok.length > 200) return null;
-  const key = sha(tok);
-  let rec = tokens[key];
-  if (!rec) {
-    try {
-      const st = fs.statSync(TOKENS_FILE);
-      if (st.mtimeMs > tokensMtimeMs) {
-        tokensMtimeMs = st.mtimeMs;
-        const fresh = readJson(TOKENS_FILE, null);
-        if (fresh && typeof fresh === 'object') {
-          Object.assign(tokens, fresh);
-          rec = tokens[key];
+  if (tok && tok.length <= 200) {
+    const key = sha(tok);
+    let rec = tokens[key];
+    if (!rec) {
+      try {
+        const st = fs.statSync(TOKENS_FILE);
+        if (st.mtimeMs > tokensMtimeMs) {
+          tokensMtimeMs = st.mtimeMs;
+          const fresh = readJson(TOKENS_FILE, null);
+          if (fresh && typeof fresh === 'object') {
+            Object.assign(tokens, fresh);
+            rec = tokens[key];
+          }
         }
+      } catch {}
+    }
+    if (rec) {
+      if (rec.expires < Date.now()) {
+        delete tokens[key];
+        saveTokens(true);
+      } else {
+        if (Date.now() - rec.last > 60e3) { rec.last = Date.now(); saveTokens(); }
+        return { key, rec };
       }
-    } catch {}
+    }
   }
-  if (!rec) return null;
-  if (rec.expires < Date.now()) { delete tokens[key]; saveTokens(true); return null; }
-  if (Date.now() - rec.last > 60e3) { rec.last = Date.now(); saveTokens(); }
-  return { key, rec };
+  if (process.env.AITOWN_REQUIRE_LOCAL_AUTH !== '1' && isDirectLoopbackRequest(req)) {
+    const now = Date.now();
+    return {
+      key: '__loopback__',
+      loopback: true,
+      rec: { device: '本机直连 (Loopback)', created: now, expires: now + TOKEN_DAYS * 86400e3, last: now, ip: '127.0.0.1' },
+    };
+  }
+  return null;
 }
 // 过期令牌每天清一次
 setInterval(() => { let n = 0; for (const [k, r] of Object.entries(tokens)) if (r.expires < Date.now()) { delete tokens[k]; n++; } if (n) saveTokens(true); }, 86400e3).unref();
@@ -1425,17 +1455,22 @@ function csStream(req, res, qs, retried = false) {
 // ---------- 派活中枢（8805） ----------
 const hubCall = (method, p, obj) => upstream(HUB, method, p, method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(obj || {}) } : {});
 
-// ---------- 新开 / 续 会话（默认本机 Antigravity agy 后端，支持在 config.json 扩展远端节点） ----------
+// ---------- 新开 / 续 会话（默认本机 'local' 节点，兼容读取旧配置中的 'studio' 键并支持扩展远端节点） ----------
+const LOCAL_MACHINE_CONF = CONF.machines?.local || CONF.machines?.studio || {};
 const MACHINES = {
-  studio: {
-    hub: 'studio', name: CONF.machines?.studio?.name || os.hostname().split('.')[0] || '本机', local: true, backend: 'agy',
-    bin: resolveAgyBin(CONF.machines?.studio?.bin || ''),
-    roots: Array.isArray(CONF.machines?.studio?.roots) && CONF.machines.studio.roots.length ? CONF.machines.studio.roots : [PROJECTS_DIR, HOME],
+  local: {
+    hub: LOCAL_MACHINE_CONF.hub || 'local',
+    name: LOCAL_MACHINE_CONF.name || os.hostname().split('.')[0] || '本机',
+    local: true,
+    backend: LOCAL_MACHINE_CONF.backend || 'agy',
+    bin: resolveAgyBin(LOCAL_MACHINE_CONF.bin || ''),
+    roots: Array.isArray(LOCAL_MACHINE_CONF.roots) && LOCAL_MACHINE_CONF.roots.length ? LOCAL_MACHINE_CONF.roots : [PROJECTS_DIR, HOME],
   },
 };
 if (CONF.machines && typeof CONF.machines === 'object') {
   for (const [k, v] of Object.entries(CONF.machines)) {
-    if (k === 'studio' || !v || v.disabled) continue;
+    if (!v || v.disabled) continue;
+    if (k === 'local' || (k === 'studio' && v.local !== false && !CONF.machines.local)) continue;
     MACHINES[k] = {
       hub: v.hub || k,
       name: v.name || k,
@@ -1451,8 +1486,8 @@ if (CONF.machines && typeof CONF.machines === 'object') {
   }
 }
 const HUB2GATE = Object.fromEntries(Object.entries(MACHINES).map(([k, m]) => [m.hub, k]));
-const machineOf = (x) => (x === 'local' ? 'studio' : (MACHINES[x] ? x : HUB2GATE[x] || null));
-const available = { studio: fs.existsSync(MACHINES.studio.bin) };
+const machineOf = (x) => ((x === 'local' || x === 'studio') ? (MACHINES[x] ? x : 'local') : (MACHINES[x] ? x : HUB2GATE[x] || null));
+const available = { local: fs.existsSync(MACHINES.local.bin) };
 const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 const sshArgs = (host) => ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=4', host];
 const run = (cmd, args, timeout = 20000) => new Promise((resolve) => execFile(cmd, args, { timeout, maxBuffer: 4 << 20 }, (err, stdout, stderr) => resolve({ code: err ? (err.code ?? 1) : 0, stdout: String(stdout), stderr: String(stderr) })));
@@ -4003,8 +4038,8 @@ async function claudeProjects() {
     if (!best.has(k) || best.get(k).last < s.lastActivity) best.set(k, { machine, cwd, name: path.posix.basename(cwd) || cwd, last: Math.round(s.lastActivity) });
   }
   // 本机自动补充 PROJECTS_DIR 下最近活跃的真实项目目录
-  if (available.studio) {
-    for (const root of MACHINES.studio.roots) {
+  if (available.local) {
+    for (const root of MACHINES.local.roots) {
       if (root === HOME) continue;
       let ents = [];
       try { ents = fs.readdirSync(root, { withFileTypes: true }); } catch { continue; }
@@ -4019,8 +4054,8 @@ async function claudeProjects() {
       }
       localDirs.sort((a, b) => b.last - a.last);
       for (const item of localDirs.slice(0, 50)) {
-        const k = 'studio\0' + item.cwd;
-        if (!best.has(k)) best.set(k, { machine: 'studio', ...item });
+        const k = 'local\0' + item.cwd;
+        if (!best.has(k)) best.set(k, { machine: 'local', ...item });
       }
     }
   }
@@ -4218,7 +4253,7 @@ function handleTownFallback(req, res, p) {
   if (p === '/version') return sendJson(res, 200, { v: 1 });
   if (p === '/' || p === '/index.html') {
     ensureManagedWebConsole().catch(() => {});
-    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="refresh" content="2"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 小镇总控台启动中</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f5f7;color:#1d1d1f;font-family:-apple-system,"Source Han Sans SC",sans-serif}.box{background:#fff;padding:32px 36px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.06);text-align:center;max-width:420px}h1{font-size:20px;margin:0 0 8px}p{font-size:14px;color:#6e6e73;margin:0;line-height:1.6}</style></head><body><div class="box"><h1>正在启动 AI 小镇桌面总控台…</h1><p>正在初始化本机硬件算力与会话探针，页面将在 2 秒后自动进入总控台。</p></div></body></html>`;
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="refresh" content="2"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SymHost Cockpit 启动中</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f5f5f7;color:#1d1d1f;font-family:-apple-system,"Source Han Sans SC",sans-serif}.box{background:#fff;padding:32px 36px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.06);text-align:center;max-width:420px}h1{font-size:20px;margin:0 0 8px}p{font-size:14px;color:#6e6e73;margin:0;line-height:1.6}</style></head><body><div class="box"><h1>正在启动 SymHost Cockpit 桌面总控台…</h1><p>正在初始化本机硬件算力与会话探针，页面将在 2 秒后自动进入总控台。</p></div></body></html>`;
     return sendBody(res, 200, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
   }
   return sendJson(res, 404, { error: '未找到请求的资源' });
@@ -4611,32 +4646,44 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<title>AI 小镇 · 无线安装</title>
+<title>SymHost Cockpit · 客户端与网页入口</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;min-height:100dvh;background:#0b0c0e;color:#f5f5f7;font-family:-apple-system,"SF Pro Display","Source Han Sans SC",sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
-  .card{width:100%;max-width:380px;background:#15171c;border:1px solid rgba(255,255,255,.1);border-radius:26px;padding:32px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-  .icon{width:84px;height:84px;border-radius:20px;margin:0 auto 18px;display:block;box-shadow:0 10px 28px rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12)}
-  h1{margin:0 0 6px;font-size:24px;font-weight:700;letter-spacing:-.02em}
-  .meta{color:#8e939e;font-size:13px;margin-bottom:20px}
-  .notes{text-align:left;background:rgba(255,255,255,.04);border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.65;color:#cfd3dc;margin-bottom:24px}
-  .btn{display:block;width:100%;padding:15px 20px;border-radius:14px;background:#2b7fff;color:#fff;font-size:16px;font-weight:600;text-decoration:none;transition:opacity .15s}
-  .btn:active{opacity:.8}
-  .tip{margin-top:16px;font-size:12px;color:#6c717d;line-height:1.5}
+  body{margin:0;min-height:100dvh;background:#f5f5f7;color:#1d1d1f;font-family:"Source Han Sans SC","思源黑体",-apple-system,BlinkMacSystemFont,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{width:100%;max-width:420px;background:#ffffff;border:1px solid rgba(0,0,0,.08);border-radius:24px;padding:32px 26px;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.06)}
+  .icon{width:76px;height:76px;border-radius:18px;margin:0 auto 16px;display:block;border:1px solid rgba(0,0,0,.08)}
+  h1{margin:0 0 6px;font-size:23px;font-weight:600;letter-spacing:-.015em}
+  .meta{color:#6e6e73;font-size:13px;margin-bottom:18px}
+  .notes{text-align:left;background:#f5f5f7;border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.65;color:#3a3a3c;margin-bottom:20px}
+  .notes code{display:block;margin-top:6px;padding:7px 10px;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:8px;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:12px;word-break:break-all}
+  .btn{display:block;width:100%;padding:14px 20px;border-radius:980px;background:#0071e3;color:#fff;font-size:15px;font-weight:500;text-decoration:none;transition:background-color .15s}
+  .btn:hover{background:#0077ed}
+  .tip{margin-top:14px;font-size:12px;color:#6e6e73;line-height:1.55}
 </style>
 </head>
 <body>
   <div class="card">
-    <img class="icon" src="${otaMeta?.iconUrl || '/favicon.ico'}" alt="AI 小镇"/>
-    <h1>AI 小镇 ${verText}</h1>
-    <div class="meta">${[sizeText, updatedText].filter(Boolean).join(' · ')}</div>
-    <div class="notes">
-      ${Array.isArray(otaMeta?.notes) && otaMeta.notes.length
-        ? otaMeta.notes.map((n, i) => `${i + 1}. ${String(n).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}`).join('<br/>')
-        : '1. 原生 SwiftUI 工作台与横屏审片<br/>2. 直通桌面 Antigravity 原生 RPC<br/>3. 实时步骤灵动岛与小组件'}
-    </div>
-    ${itmsUrl ? `<a class="btn" href="${itmsUrl}">一键隔空覆盖安装到手机</a>` : `<div class="meta">安装包正在同步中，请 10 秒后刷新页面</div>`}
-    <div class="tip">用 iPhone 自带 Safari 点上方蓝钮，系统弹窗点「安装」，返回桌面即可看到自动原位升级（保留现有登录态，无需卸载旧版）。</div>
+    <img class="icon" src="${otaMeta?.iconUrl || '/favicon.ico'}" alt="SymHost Cockpit"/>
+    <h1>SymHost Cockpit ${itmsUrl ? verText : ''}</h1>
+    <div class="meta">${itmsUrl ? ([sizeText, updatedText].filter(Boolean).join(' · ') || '企业/Ad-Hoc 无线分发已就绪') : 'AI 小镇随身总控 · Web 预览与 Xcode 本地编译指引'}</div>
+    ${itmsUrl ? `
+      <div class="notes">
+        ${Array.isArray(otaMeta?.notes) && otaMeta.notes.length
+          ? otaMeta.notes.map((n, i) => `${i + 1}. ${String(n).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}`).join('<br/>')
+          : '1. 原生 SwiftUI 多机会话工作台<br/>2. 直通桌面 Antigravity 实时 RPC<br/>3. 灵动岛步骤追踪与自适应小组件'}
+      </div>
+      <a class="btn" href="${itmsUrl}">一键无线安装到 iPhone</a>
+      <div class="tip">使用 iPhone Safari 点击上方按钮即可原位覆盖升级，保留现有连接配置。</div>
+    ` : `
+      <div class="notes">
+        <strong>当前网关未配置自定义 OTA 安装包（ota-meta.json）</strong><br/>
+        1. <strong>直接网页预览</strong>：点击下方按钮进入 SymHost Cockpit 桌面总控台。<br/>
+        2. <strong>编译原生 iOS 客户端</strong>：在 Mac 上用 Xcode 26+ 打开工程，选择个人 Apple ID 或模拟器直接运行：
+        <code>open ai-town/ios/AITown.xcodeproj</code>
+      </div>
+      <a class="btn" href="/">打开 SymHost Cockpit 网页总控台</a>
+      <div class="tip">如需配置自建 HTTPS 企业/测试包无线分发，可在 ~/.config/aitown-gate/ota-meta.json 填入 manifestUrl。</div>
+    `}
   </div>
 </body>
 </html>`;
@@ -5883,8 +5930,9 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
               memPct = Math.max(0, Math.min(100, Math.round((Number(m.ov.mem[0]) / Number(m.ov.mem[1])) * 100)));
             }
           }
-          const busy = Boolean(online && (m.busy || loadPct >= 35 || (id === 'studio' && agyRunningCount > 0)));
-          const taskTag = !online ? '离线' : (id === 'studio' && agyRunningCount > 0 ? `跑 ${agyRunningCount} 项任务` : (m.assignment ? cut(String(m.assignment), 12) : '在线'));
+          const isLocalId = id === 'local' || id === 'studio';
+          const busy = Boolean(online && (m.busy || loadPct >= 35 || (isLocalId && agyRunningCount > 0)));
+          const taskTag = !online ? '离线' : (isLocalId && agyRunningCount > 0 ? `跑 ${agyRunningCount} 项任务` : (m.assignment ? cut(String(m.assignment), 12) : '在线'));
           return { id, name: label, online, metric, loadPct, memPct, busy, taskTag };
         });
       } else {
@@ -6363,11 +6411,11 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
     }
     if (p === '/api/paint' && req.method === 'POST') {
       const b = await readJsonBody(req);
-      if (!available.studio) return sendJson(res, 400, { error: '本机上的 Gemini CLI (agy) 当前不可用' });
+      if (!available.local) return sendJson(res, 400, { error: '本机上的 Gemini CLI (agy) 当前不可用' });
       const prompt = typeof b.prompt === 'string' ? b.prompt.trim() : '';
       if (!prompt || prompt.length > 10000) return sendJson(res, 400, { error: '绘画描述不能为空，也别超过一万字' });
       if (jobs.filter((j) => j.status === 'running').length >= MAX_PAR) return sendJson(res, 429, { error: `同时最多 ${MAX_PAR} 个，等前面的跑完` });
-      const cwd = b.cwd ? await checkCwd('studio', b.cwd) : PROJECTS_DIR;
+      const cwd = b.cwd ? await checkCwd('local', b.cwd) : PROJECTS_DIR;
       const model = resolveRequestedModel(b.model) || MODEL;
       const created = await desktopConvRpc('CreateConversation', {
         title: shortConvTitle(prompt, '画图 · '),
@@ -6376,7 +6424,7 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
         prompt: [{ text: buildDesktopPrompt(prompt, 'read', cwd, true, true) }],
       }, 15000);
       const preCreatedSid = created?.conversation?.id || null;
-      const j = startJob({ machine: 'studio', cwd, prompt, mode: 'read', model, resumeSid: null, preCreatedSid, desktopNative: !!preCreatedSid, prevMaxStep: -1, appDataDir: 'antigravity', device, ip, forcePaint: true });
+      const j = startJob({ machine: 'local', cwd, prompt, mode: 'read', model, resumeSid: null, preCreatedSid, desktopNative: !!preCreatedSid, prevMaxStep: -1, appDataDir: 'antigravity', device, ip, forcePaint: true });
       return sendJson(res, 200, jobView(j));
     }
 
@@ -6410,9 +6458,10 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
       if (jobs.filter((j) => j.started >= dayStart()).length >= MAX_DAY) return sendJson(res, 429, { error: `今天已经开了 ${MAX_DAY} 个，明天再来` });
       let cwd, sid = null, preCreatedSid = null, desktopNative = false, prevMaxStep = -1, appDataDir = 'antigravity';
       const wantPaint = PAINT_RE.test(prompt);
+      const isLocalMachine = Boolean(MACHINES[machine]?.local);
       if (p === '/api/claude/new') {
         cwd = await checkCwd(machine, b.cwd);
-        if (machine === 'studio') {
+        if (isLocalMachine) {
           const created = await desktopConvRpc('CreateConversation', {
             title: shortConvTitle(prompt),
             model,
@@ -6428,12 +6477,12 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
         if (jobs.some((j) => j.status === 'running' && (j.sid === reqSid || j.resume_of === reqSid))) return sendJson(res, 409, { error: '这个会话正在跑，等它停下再续' });
         const d = await sessionsList(0).catch(() => null);
         const s = (d?.sessions || []).find((x) => x.sid === reqSid && machineOf(x.machine) === machine);
-        const convInfo = machine === 'studio' ? await desktopConvRpc('GetConversation', { conversationId: reqSid }) : null;
+        const convInfo = isLocalMachine ? await desktopConvRpc('GetConversation', { conversationId: reqSid }) : null;
         if (convInfo?.state?.runState === 'RUN_STATE_RUNNING') {
           return sendJson(res, 409, { error: '这个会话正在跑，等它停下再续' });
         }
-        const agyCliBrain = machine === 'studio' && fs.existsSync(path.join(HOME, '.gemini/antigravity-cli/brain', reqSid));
-        const agyDesktopBrain = machine === 'studio' && fs.existsSync(path.join(HOME, '.gemini/antigravity/brain', reqSid));
+        const agyCliBrain = isLocalMachine && fs.existsSync(path.join(HOME, '.gemini/antigravity-cli/brain', reqSid));
+        const agyDesktopBrain = isLocalMachine && fs.existsSync(path.join(HOME, '.gemini/antigravity/brain', reqSid));
         const prevJob = jobs.slice().reverse().find((j) => j.sid === reqSid || j.resume_of === reqSid);
         if (!s && !convInfo?.id && !agyCliBrain && !agyDesktopBrain && !prevJob) {
           return sendJson(res, 404, { error: '会话汇总里找不到这个会话' });
@@ -6449,7 +6498,7 @@ const server = http.createServer({ maxHeaderSize: 256 * 1024 }, async (req, res)
         if (s?.status === 'busy' && !ours && !convInfo?.id && !agyDesktopBrain) return sendJson(res, 409, { error: '这个会话正在跑，等它停下再续' });
         const tagCwd = (convInfo?.metadata?.tags || []).find((t) => typeof t === 'string' && t.startsWith('cwd:'))?.slice(4) || '';
         const fallbackCwd = [b.cwd, tagCwd, s?.cwd, prevJob?.cwd, PROJECTS_DIR].find((c) => typeof c === 'string' && c.startsWith(PROJECTS_DIR)) || PROJECTS_DIR;
-        cwd = await checkCwd(machine, machine === 'studio' ? fallbackCwd : (b.cwd || s?.cwd || prevJob?.cwd));
+        cwd = await checkCwd(machine, isLocalMachine ? fallbackCwd : (b.cwd || s?.cwd || prevJob?.cwd));
       }
       const j = startJob({ machine, cwd, prompt, mode, model, resumeSid: sid, preCreatedSid, desktopNative, prevMaxStep, appDataDir, device, ip });
       return sendJson(res, 200, jobView(j));

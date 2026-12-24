@@ -878,6 +878,250 @@ class TestPricingCliWebAndCard(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_cursor_vscdb_web_exports_wrapped_cards_roi_and_qr(self) -> None:
+        from collectors.cursor_windsurf import collect_cursor_windsurf
+        from collectors.web_exports import collect_web_exports
+        from ledger.card_renderer import compute_roi_summary, compute_tier_badge
+        from ledger.qrcode_gen import REPO_QR_URL, encode_qr_matrix
+
+        # 1. QR matrix version 3 (29x29) deterministic check
+        qr_mat = encode_qr_matrix(REPO_QR_URL)
+        self.assertEqual(len(qr_mat), 29)
+        self.assertEqual(len(qr_mat[0]), 29)
+
+        # 2. Flagship demo dataset >1.4B tokens & >$5,000 USD with real flagship model names
+        demo_rep = collect_and_reconcile(period="all", demo=True)
+        self.assertGreater(demo_rep["totals"]["total_tokens"], 1_400_000_000)
+        self.assertGreater(demo_rep["totals"]["cost_usd"], 5_000.0)
+        demo_models = {m["model"] for m in demo_rep["models"]}
+        self.assertIn("claude-opus-4-6", demo_models)
+        self.assertIn("gemini-3.1-pro", demo_models)
+        self.assertIn("gpt-5.4", demo_models)
+        self.assertIn("o3-pro", demo_models)
+        self.assertNotIn("gpt-6.3-astra", demo_models)
+        self.assertNotIn("gpt-6.1-sol", demo_models)
+
+        # ROI profit vs GPU Philanthropist stamp
+        roi_win = compute_roi_summary(demo_rep, lang="en", sub_monthly_usd=200.0, sub_months=3.0)
+        self.assertTrue(roi_win["is_profit"])
+        self.assertIn("Subscription ROI", roi_win["headline"])
+        roi_phil = compute_roi_summary(demo_rep, lang="zh", sub_monthly_usd=5000.0, sub_months=3.0)
+        self.assertFalse(roi_phil["is_profit"])
+        self.assertIn("硅谷显卡慈善股东", roi_phil["headline"])
+        _, tier_zh = compute_tier_badge(demo_rep["totals"]["total_tokens"], "zh")
+        self.assertIn("显卡焚化炉", tier_zh)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+
+            # 3. Cursor state.vscdb (ItemTable + cursorDiskKV)
+            gs_dir = base / "CursorUser" / "globalStorage"
+            gs_dir.mkdir(parents=True)
+            vscdb = gs_dir / "state.vscdb"
+            conn = sqlite3.connect(str(vscdb))
+            with conn:
+                conn.execute("CREATE TABLE ItemTable (key TEXT UNIQUE, value BLOB)")
+                conn.execute("CREATE TABLE cursorDiskKV (key TEXT UNIQUE, value BLOB)")
+                chatdata = {
+                    "tabs": [
+                        {
+                            "tabId": "tab-001",
+                            "chatTitle": "Refactor SQLite",
+                            "lastSendTime": "2026-12-10T10:00:00Z",
+                            "bubbles": [
+                                {"id": "b1", "type": "user", "text": "Please optimize SQLite FTS5 indexing speed."},
+                                {"id": "b2", "type": "ai", "modelType": "claude-sonnet-4-6", "text": "Use WAL mode and batched transactions."},
+                            ],
+                        }
+                    ]
+                }
+                conn.execute(
+                    "INSERT INTO ItemTable VALUES (?, ?)",
+                    ("workbench.panel.aichat.view.aichat.chatdata", json.dumps(chatdata)),
+                )
+                conn.execute(
+                    "INSERT INTO cursorDiskKV VALUES (?, ?)",
+                    ("composerData:comp-99", json.dumps({"name": "Composer Run", "model": "gpt-5.4", "createdAt": 1765400000000})),
+                )
+                conn.execute(
+                    "INSERT INTO cursorDiskKV VALUES (?, ?)",
+                    ("bubbleId:comp-99:bb-1", json.dumps({"type": 1, "text": "Build an obsidian card renderer", "createdAt": 1765400001000})),
+                )
+                conn.execute(
+                    "INSERT INTO cursorDiskKV VALUES (?, ?)",
+                    (
+                        "bubbleId:comp-99:bb-2",
+                        json.dumps(
+                            {
+                                "type": 2,
+                                "text": "Done.",
+                                "createdAt": 1765400005000,
+                                "tokenCount": {"inputTokens": 400, "outputTokens": 120},
+                            }
+                        ),
+                    ),
+                )
+            conn.close()
+
+            cu_res = collect_cursor_windsurf(cursor_dir=base / "CursorUser", allow_default_home_probe=False)
+            self.assertTrue(cu_res.available)
+            self.assertEqual(len(cu_res.counted_sessions), 2)
+            self.assertGreater(cu_res.diagnostics["estimated_tokens"], 0)
+            self.assertEqual(cu_res.diagnostics["exact_tokens"], 520)
+
+            # 4. ChatGPT, Claude Web, and DeepSeek official conversations.json exports
+            chatgpt_json = base / "chatgpt_conversations.json"
+            chatgpt_json.write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "cg-1",
+                            "title": "ChatGPT Arch",
+                            "create_time": 1765500000.0,
+                            "default_model_slug": "gpt-5.4",
+                            "mapping": {
+                                "root": {"id": "root", "parent": None, "children": ["n1"], "message": None},
+                                "n1": {
+                                    "id": "n1",
+                                    "parent": "root",
+                                    "children": ["n2"],
+                                    "message": {
+                                        "id": "m1",
+                                        "author": {"role": "user"},
+                                        "create_time": 1765500001.0,
+                                        "content": {"content_type": "text", "parts": ["Explain QR Reed-Solomon coding."]},
+                                    },
+                                },
+                                "n2": {
+                                    "id": "n2",
+                                    "parent": "n1",
+                                    "children": [],
+                                    "message": {
+                                        "id": "m2",
+                                        "author": {"role": "assistant"},
+                                        "create_time": 1765500005.0,
+                                        "metadata": {"model_slug": "o3-pro"},
+                                        "content": {"content_type": "text", "parts": ["Reed-Solomon operates over GF(256) with primitive polynomial 0x11D."]},
+                                    },
+                                },
+                            },
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            claude_web_json = base / "claude_conversations.json"
+            claude_web_json.write_text(
+                json.dumps(
+                    [
+                        {
+                            "uuid": "cl-1",
+                            "name": "Claude Web Export",
+                            "created_at": "2026-12-12T08:00:00Z",
+                            "chat_messages": [
+                                {"uuid": "cm1", "sender": "human", "text": "Review our bilingual UI layout."},
+                                {"uuid": "cm2", "sender": "assistant", "text": "Typography and spacing follow Apple calm standards."},
+                            ],
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            deepseek_json = base / "deepseek_conversations.json"
+            deepseek_json.write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "ds-1",
+                            "title": "DeepSeek R1 Math",
+                            "inserted_at": "2026-12-14T15:00:00Z",
+                            "mapping": {
+                                "r0": {
+                                    "id": "r0",
+                                    "parent": None,
+                                    "children": [],
+                                    "message": {
+                                        "id": "dsm1",
+                                        "inserted_at": "2026-12-14T15:00:02Z",
+                                        "fragments": [
+                                            {"type": "REQUEST", "content": "Prove 4-bucket token conservation."},
+                                            {"type": "THINK", "content": "Checking input + output + cache_write + cache_read."},
+                                            {"type": "RESPONSE", "content": "Each event partitions tokens into four disjoint buckets."},
+                                        ],
+                                    },
+                                }
+                            },
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            web_res = collect_web_exports([chatgpt_json, claude_web_json, deepseek_json])
+            self.assertTrue(web_res.available)
+            self.assertEqual(len(web_res.counted_sessions), 3)
+
+            combined = collect_and_reconcile(
+                period="all",
+                antigravity_dir=base / "empty_ag",
+                claude_dir=base / "empty_cc",
+                codex_dir=base / "empty_cx",
+                cursor_dir=base / "CursorUser",
+                import_json_paths=[chatgpt_json, claude_web_json, deepseek_json],
+            )
+            self.assertTrue(combined["reconciliation"]["passed"])
+            self.assertGreater(combined["totals"]["estimated_tokens"], 0)
+            self.assertEqual(combined["totals"]["exact_tokens"], 520)
+
+            # 5. Both card styles render standalone HTML containing scannable QR SVG & repo link
+            bg_html, bg_h = build_card_html(demo_rep, style="blackgold", lang="en")
+            self.assertEqual(bg_h, 900)
+            self.assertIn("github.com/Mukicheung/SymHost", bg_html)
+            self.assertIn("<svg", bg_html)
+
+            rc_html, rc_h = build_card_html(demo_rep, style="receipt", lang="zh")
+            self.assertEqual(rc_h, 1440)
+            self.assertIn("github.com/Mukicheung/SymHost", rc_html)
+            self.assertIn("省钱暴击", rc_html)
+
+            # 6. Web POST /api/import-json live merge
+            app = LedgerWebApp(
+                report_builder=lambda p, demo=False, extra_results=None: collect_and_reconcile(
+                    period=p,
+                    antigravity_dir=base / "empty_ag",
+                    claude_dir=base / "empty_cc",
+                    codex_dir=base / "empty_cx",
+                    extra_results=extra_results,
+                    demo=demo,
+                ),
+                default_period="all",
+            )
+            srv = create_http_server("127.0.0.1", 0, app)
+            port = srv.server_address[1]
+            th = threading.Thread(target=srv.serve_forever, daemon=True)
+            th.start()
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/import-json",
+                    data=chatgpt_json.read_bytes(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    imp_res = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(imp_res["ok"])
+                    self.assertEqual(imp_res["added_sessions"], 1)
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ledger?period=all", timeout=5) as r_after:
+                    after_doc = json.loads(r_after.read().decode("utf-8"))
+                    self.assertGreater(after_doc["totals"]["total_tokens"], 0)
+                    self.assertIsNotNone(after_doc["web_import_summary"])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

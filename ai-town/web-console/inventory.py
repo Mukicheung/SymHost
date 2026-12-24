@@ -13,6 +13,10 @@ import time
 HOME = os.path.expanduser("~")
 AGENTS = os.path.join(HOME, "Library", "LaunchAgents")
 RAW_PREFIXES = [x.strip() for x in os.environ.get("AITOWN_LAUNCHD_PREFIXES", "").split(",") if x.strip()]
+MANAGED_LABEL_RE = re.compile(
+    r"(?:aitown|ai-town|symhost|palimpsest|chat-recall|agy-web|antigravity-zh|token-ledger)",
+    re.I,
+)
 
 
 def run(cmd: list[str], timeout: int = 10) -> str:
@@ -147,7 +151,8 @@ def main() -> None:
         if not matches_filter(label, set(user_plists.keys())):
             continue
         pid, exit_code = listed.get(label, (None, None))
-        item: dict = {"label": label, "pid": pid, "exit": exit_code}
+        is_managed = bool(RAW_PREFIXES or MANAGED_LABEL_RE.search(label))
+        item: dict = {"label": label, "pid": pid, "exit": exit_code, "managed": is_managed}
         plist_path = user_plists.get(label) or os.path.join(AGENTS, label + ".plist")
         try:
             with open(plist_path, "rb") as fh:

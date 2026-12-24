@@ -1,6 +1,6 @@
-# AI 小镇服务端网关（`gateway`）
+# SymHost Cockpit 服务端网关（`gateway`）
 
-零第三方 npm 依赖的 Node.js（ESM，需 Node.js 20+）单文件网关，桥接本机运行的 Google Antigravity 语言服务、本地 AI 会话轨迹、实时 Token 用量统计与桌面总控台接口，供 iOS 客户端安全连接。
+零第三方 npm 依赖的 Node.js（ESM，需 Node.js 20+）单文件网关，桥接本机运行的 Google Antigravity 语言服务、本地多平台 AI 会话轨迹、实时 Token 用量统计与 SymHost Cockpit 桌面总控台接口，供桌面浏览器（`127.0.0.1` 免密直进）与 iOS 客户端（局域网/公网口令鉴权）安全连接。
 
 ## 快速启动
 

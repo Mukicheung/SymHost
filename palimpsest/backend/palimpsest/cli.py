@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from palimpsest.adapters.authorship import OWNER_AUTHORSHIP_KINDS
 from palimpsest.adapters.base import looks_like_instruction_wrapper, strip_instruction_wrappers
 from palimpsest.core.config import get_settings
-from palimpsest.core.time import SHANGHAI
+from palimpsest.core.time import SHANGHAI, local_timezone_name
 from palimpsest.db.migrations import run_migrations
 from palimpsest.db.models import EvidenceItem, Message, RawEvent
 from palimpsest.db.session import session_factory
@@ -453,7 +453,7 @@ def worker_loop(
             "reclaimed": reclaimed,
             "results": results,
             "checked_at": now_shanghai.isoformat(),
-            "timezone": "Asia/Shanghai",
+            "timezone": local_timezone_name(),
         }
         observer.update(state="sleeping", job_id=None, job_kind=None, **payload)
         typer.echo(json.dumps(payload, ensure_ascii=False))

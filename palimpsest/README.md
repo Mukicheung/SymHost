@@ -16,24 +16,28 @@
 ```bash
 cd chat-recall
 
-# 安装命令、双目录挂载 Agent Skill、开启跨会话主动联想，并注册每 10 分钟零 Token 后台增量同步
-./install.sh --install-skill --enable-proactive --schedule
+# 首次建立无侵入本地索引并查看统计（不会修改任何全局配置文件）
+python3 ./recall.py sync
+python3 ./recall.py stats
 
-# 首次建立索引并查看统计（使用完整路径，无需重启终端即可立刻运行）
-~/.local/bin/recall sync
-~/.local/bin/recall stats
+# （可选）安装全局 ~/.local/bin/recall 命令软链并挂载 Agent Skill
+./install.sh --install-skill
+
+# （可选）如需写入全局跨会话主动检索提示块与每 10 分钟后台增量同步，再显式追加：
+# ./install.sh --install-skill --enable-proactive --schedule
 
 # 毫秒级中日英混合全文检索
 ~/.local/bin/recall search "FTS5 分词" --chat-only
 ```
 
-**Windows (PowerShell) 10 秒安装：**
+**Windows (PowerShell) 10 秒体验：**
 
 ```powershell
 cd chat-recall
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallSkill -EnableProactive -Schedule
-& "$HOME\.local\bin\recall.cmd" sync
-& "$HOME\.local\bin\recall.cmd" stats
+python .\recall.py sync
+python .\recall.py stats
+# （可选）安装全局命令与 Agent Skill：
+# powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallSkill
 ```
 
 > 装完上面三行，路线一就已经全部就绪了！完整参数与自定义目录说明见 [chat-recall/README.md](chat-recall/README.md)。

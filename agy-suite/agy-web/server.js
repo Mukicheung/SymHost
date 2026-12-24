@@ -1,4 +1,25 @@
+#!/usr/bin/env node
 'use strict';
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log('Usage: agy-web [--port <PORT>] [--theme default-light|obsidian-dark|warm-studio]');
+  console.log('Environment: PORT=8889 AGY_THEME=default-light AGY_PASSWORD=<secret>');
+  process.exit(0);
+}
+if (process.argv.includes('--version') || process.argv.includes('-v')) {
+  try {
+    console.log(require('./package.json').version);
+  } catch (_) {
+    console.log('1.1.0');
+  }
+  process.exit(0);
+}
+(() => {
+  const pIdx = process.argv.indexOf('--port');
+  if (pIdx !== -1 && process.argv[pIdx + 1]) process.env.PORT = process.argv[pIdx + 1];
+  const tIdx = process.argv.indexOf('--theme');
+  if (tIdx !== -1 && process.argv[tIdx + 1]) process.env.AGY_THEME = process.argv[tIdx + 1];
+})();
 
 // 零依赖安全解析同目录 .env（兼容空格、$、&、引号与转义字符）
 function parseDotEnvContent(text) {

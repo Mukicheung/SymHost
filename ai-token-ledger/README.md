@@ -4,23 +4,31 @@
 
 无论日常使用的是月付重度订阅（Google AI Ultra / Antigravity、Claude Max / Claude Code、ChatGPT Pro / Codex CLI），还是自建多上游聚合网关（Sub2API PostgreSQL），`ai-token-ledger` 都能一键在本地只读扫描全平台真实会话转录日志，精确去重、硬核平账，并按各模型官方 API 标价折算等效美元与人民币账单，同时生成苹果日光简洁风交互式时间曲线看板与超清分享长图。
 
-## 10 秒零数据尝鲜预览（`--demo` 演示模式）
+## 10 秒零数据尝鲜预览（`--demo` 旗舰演示模式 + 2026 算力回本炫耀卡）
 
-即使在刚刚克隆仓库、没有任何本地 AI 历史日志的全新电脑上，也可以直接附加 `--demo` 参数，立即体验内置的 90 天跨三大厂商（Anthropic / Google / OpenAI）多厂商 合成账单、时间轴生长曲线与视网膜级分享长图：
+即使在刚刚克隆仓库、没有任何本地 AI 历史日志的全新电脑上，也可以直接附加 `--demo` 参数，立即体验内置的 90 天 `1.48B Tokens`（等效官方 API `$6,190 / ¥44,877`）跨厂商旗舰合成账单、中英双语交互式看板，以及一键生成**黑金百夫长算力卡（Obsidian Centurion）**与**赛博热敏超市长小票（Cyber Thermal Receipt）**：
 
 ```bash
 # macOS / Linux
 python3 token_ledger.py summary --demo
 python3 token_ledger.py web --demo --port 8795
-python3 token_ledger.py card --demo --out ./demo-ledger.card.png
+python3 token_ledger.py card --demo --style blackgold --lang en --out ./centurion-2026.png
+python3 token_ledger.py card --demo --style receipt --lang zh --out ./thermal-receipt-2026.png
+
+# 导入 ChatGPT / Claude 网页版 / DeepSeek 官方导出的 conversations.json
+python3 token_ledger.py summary --import-json ~/Downloads/conversations.json
+python3 token_ledger.py card --import-json ~/Downloads/conversations.json --style blackgold --out ./my-web-ai-card.png
 
 # Windows (PowerShell / CMD)
 python token_ledger.py summary --demo
 python token_ledger.py web --demo --port 8795
-python token_ledger.py card --demo --out .\demo-ledger.card.png
+python token_ledger.py card --demo --style blackgold --lang en --out .\centurion-2026.png
 ```
 
-同时，直接运行 `python3 token_ledger.py web --port 8795` 时，若本机尚未产生任何本地会话日志，网页顶部会自动展示引导横幅，支持点击「一键预览多厂商示例账单」并在示例与本机真实数据之间随时切换。
+同时，直接运行 `python3 token_ledger.py web --port 8795` 打开网页端：
+- 支持 **`EN / 中文` 双语自适应与顶栏一键切换**（英文主显 `$USD` 与 `B/M/K`，中文主显 `¥/$` 与 `亿/万`）；
+- 支持直接**将 ChatGPT / Claude / DeepSeek 导出的 `conversations.json` 拖入浏览器窗口**即时解析并入总账；
+- 顶栏点击 **`Generate 2026 Wrapped Card / 生成 2026 算力炫耀卡`** 即可打开纯前端 Canvas 2x 超清制卡工坊，切换「黑金百夫长 / 赛博热敏小票」×「`16:9` / `3:4` 画幅」×「月度订阅回本倍率计算器（或硅谷显卡慈善股东印章）」，一键下载 PNG 并复制 X / 小红书晒单文案。
 
 ## 核心特性
 

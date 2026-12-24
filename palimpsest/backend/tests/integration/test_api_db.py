@@ -325,8 +325,10 @@ def test_daily_log_is_deterministic_and_cites_user_assistant_and_tool_messages(
     assert "assistant reported" in draft.body_markdown
     assert "tool output observed（正文不能证明执行成功）" in draft.body_markdown
     assert "状态：observed_success" not in draft.body_markdown
+    from palimpsest.core.time import local_timezone_name
+
     assert "- 23:30 我 原话" in draft.body_markdown
-    assert "Asia/Shanghai" in draft.body_markdown
+    assert local_timezone_name() in draft.body_markdown
     assert "[msg:" in draft.body_markdown
     assert validate_log_citations(db_session, "2026-09-15", draft.body_markdown) == []
 

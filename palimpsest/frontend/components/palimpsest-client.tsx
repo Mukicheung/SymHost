@@ -44,11 +44,10 @@ type ViewMode = "diary" | "log";
 type MotionMode = "full" | "light" | "off";
 
 const isOwnerAuthorship = (kind: AuthorshipKind) =>
-  kind === "primary_user" || kind === "muki";
+  kind === "primary_user";
 
 const buildAuthorshipLabel = (ownerName: string): Record<AuthorshipKind, string> => ({
   primary_user: ownerName,
-  muki: ownerName,
   assistant: "助手",
   tool: "工具",
   system: "系统",
@@ -64,11 +63,10 @@ const readableTime = (value: string | null) => {
   if (!value) {
     return "时间未知";
   }
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
-    timeZone: "Asia/Shanghai"
+    hour12: false
   }).format(new Date(value));
 };
 
@@ -76,7 +74,7 @@ const shortPath = (value: string | null) => {
   if (!value) {
     return "未记录路径";
   }
-  const parts = value.split("/");
+  const parts = value.replace(/\\/g, "/").split("/").filter(Boolean);
   return parts.slice(-3).join("/");
 };
 

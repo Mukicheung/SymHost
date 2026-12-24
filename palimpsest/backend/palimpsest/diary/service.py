@@ -8,7 +8,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from palimpsest.adapters.authorship import OWNER_AUTHORSHIP_KINDS
+from palimpsest.adapters.authorship import NON_OWNER_AUTHORSHIP_KINDS
 from palimpsest.db.models import (
     DiaryDraft,
     DiaryRevision,
@@ -33,7 +33,8 @@ def evidence_for_day(session: Session, day: str) -> list[EvidenceItem]:
             .where(
                 Message.day_shanghai == day,
                 Message.excluded_from_diary.is_(False),
-                Message.authorship_kind.in_(OWNER_AUTHORSHIP_KINDS),
+                Message.authorship_kind.is_not(None),
+                Message.authorship_kind.not_in(NON_OWNER_AUTHORSHIP_KINDS),
                 ~select(EvidenceItem.id)
                 .where(
                     EvidenceItem.message_id == Message.id,

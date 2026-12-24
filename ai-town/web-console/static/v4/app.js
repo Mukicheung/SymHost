@@ -10,6 +10,18 @@ const esc = (s) =>
 const Q = new URLSearchParams(location.search);
 const STILL = Q.has('still');
 
+function detectInitialLang() {
+  const qL = (Q.get('lang') || '').toLowerCase();
+  if (qL.startsWith('zh')) return 'zh';
+  if (qL.startsWith('en')) return 'en';
+  try {
+    const saved = localStorage.getItem('cockpit_lang');
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch {}
+  const nav = String(navigator.languages?.[0] || navigator.language || '').toLowerCase();
+  return nav.startsWith('zh') ? 'zh' : 'en';
+}
+
 const pad2 = (n) => String(n).padStart(2, '0');
 const hm = (ms) => {
   const d = new Date(ms);
@@ -85,13 +97,152 @@ function fixCase(root) {
   }
 }
 
-const setHTML = (el, html) => {
-  if (el && el.innerHTML !== html) {
-    el.innerHTML = html;
-    fixCase(el);
-  }
+const EN_EXACT_MAP = {
+  '总览': 'Overview',
+  '会话与预览': 'Sessions',
+  '能力与项目': 'Projects & Skills',
+  '排班与巡检': 'Schedules',
+  '机房画廊': 'Fleet Gallery',
+  '算力与存储阵列': 'Compute & Storage Fleet',
+  '点击任意设备进入单机大图画廊与驻机服务': 'Click any node for hardware details & resident services',
+  '进入单机大图画廊 ›': 'Fleet Gallery ›',
+  '实时协同流水': 'Live Session Stream',
+  '全部会话与消息流 ›': 'All Sessions ›',
+  '本机 7 日 Token 用量': '7-Day Token Usage',
+  '守护服务与定时排班': 'Services & Schedules',
+  '排班详情 ›': 'Schedules ›',
+  '硬件详情 ›': 'Hardware ›',
+  '存储空间总览': 'Storage Overview',
+  '工作区项目直达': 'Workspace Projects',
+  '活跃会话': 'Active Sessions',
+  '在岗守护服务': 'Active Services',
+  '工作区项目': 'Workspace Projects',
+  '高频巡逻哨兵': 'Periodic Patrols',
+  '运行中': 'Running',
+  '近期会话': 'Recent',
+  '在岗': 'Active',
+  '轮休': 'Idle',
+  '等下一班': 'Scheduled',
+  '异常': 'Alert',
+  '已停用': 'Disabled',
+  '刚刚': 'Just now',
+  '未命名会话': 'Untitled Session',
+  '用户提问': 'User Prompt',
+  'AI 回复': 'Assistant',
+  '本地活跃会话': 'Local AI Sessions',
+  '会话消息实时预览': 'Live Transcript Preview',
+  '点击左侧任意会话加载最近消息流': 'Select a session on the left to preview recent turns',
+  '在左侧选择一条会话即可预览最近提问与回复。': 'Select a session from the list to inspect recent messages.',
+  '暂无本地会话记录': 'No local sessions found',
+  '本机暂无近期 AI 会话记录': 'No recent local AI sessions',
+  '工作区暂无项目目录': 'No workspace project directories found',
+  '工作区项目盘面': 'Workspace Project Matrix',
+  '点击行查看驻守守护进程，右侧一键打开本地服务': 'Click any row to inspect bound services',
+  '自动化能力与技能矩阵': 'Capabilities & Agent Skills',
+  '单机画廊': 'Node Stage',
+  '节点并排对比': 'Compare Nodes',
+  '节点参数总览': 'Node Specs',
+  '在线主力节点': 'Active Primary Node',
+  '在线现役节点': 'Active Node',
+  '按需待命节点': 'Standby Node',
+  '处理器': 'Processor',
+  '统一内存': 'Unified Memory',
+  '系统内存': 'System Memory',
+  '内存占用': 'Memory Used',
+  '图形核心': 'Graphics',
+  '在岗服务': 'Active Services',
+  '实时负载': 'Live Load',
+  '待处理': 'Attention',
+  '查看详情 ›': 'Details ›',
+  '详情': 'Details',
+  '未找到匹配项': 'No matching items',
+  '主力开发工作站': 'Primary Dev Workstation',
+  '本地 AI 会话与开发网关': 'Local AI Sessions & Dev Gateway',
+  '持续集成与测试构建': 'CI & Test Build Runner',
+  '远程容器编译与自动化回归节点': 'Remote Container Build & Regression Node',
+  '移动同步网关': 'Mobile Sync Gateway',
+  '桌面总控台': 'Desktop Console',
+  '持续集成构建器': 'CI Build Runner',
+  '活跃开发': 'Active Dev',
+  '常驻': 'Resident',
 };
-const fetchJSON = (url) => fetch(url, { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+
+const EN_REGEX_RULES = [
+  [/^(\d+)\s*台在线\s*·\s*(\d+)\s*项服务在岗\s*·\s*(\d+)\s*个活跃会话$/, '$1 Online · $2 Active Services · $3 Active Sessions'],
+  [/^(\d+)\s*个会话正在执行\s*·\s*24h 流转\s*(\d+)\s*个$/, '$1 Running · $2 Active in 24h'],
+  [/^今日 Token 吞吐$/, ' Tokens Today'],
+  [/^近 7 日累计$/, '7-Day Total'],
+  [/^今日等效折算$/, 'Est. Today'],
+  [/^定点排班任务$/, 'Scheduled Jobs'],
+  [/^周期巡逻哨兵$/, 'Patrol Timers'],
+  [/^(\d+)\s*分钟前$/, '$1m ago'],
+  [/^(\d+)\s*小时前$/, '$1h ago'],
+  [/^(\d+)\s*天前$/, '$1d ago'],
+  [/^内存\s*([\d.—]+)\s*GB\s*·\s*(\d+)\s*在岗$/, 'Mem $1 GB · $2 Active'],
+  [/^已用\s*([^·]+)\s*·\s*可用\s*([^/]+)\/\s*共\s*(.+)$/, 'Used $1 · Free $2 / Total $3'],
+  [/^(\d+)%\s*·\s*剩\s*(.+)$/, '$1% · $2 free'],
+  [/^全部\s*(\d+)\s*个项目\s*›$/, 'All $1 Projects ›'],
+  [/^(\d+)\/(\d+)\s*项能力近 7 日活跃$/, '$1/$2 capabilities active in 7d'],
+  [/^共扫描到最近\s*(\d+)\s*个本地会话，点击任意一行在右侧预览对话$/, '$1 sessions indexed · click any row to preview'],
+  [/^(.+)\s*·\s*共\s*(\d+)\s*条消息$/, '$1 · $2 messages'],
+  [/^正在运行会话$/, 'Running Sessions'],
+  [/^本地会话总数$/, 'Indexed Sessions'],
+  [/^在线节点$/, 'Online Nodes'],
+  [/^24h 共活跃\s*(\d+)\s*个$/, '$1 active in 24h'],
+  [/^本机实时统计$/, 'Local telemetry'],
+  [/^共配置\s*(\d+)\s*台设备$/, '$1 nodes configured'],
+  [/^共\s*(\d+)\s*个现役独立项目\s*·\s*(\d+)\/(\d+)\s*项自动化能力已接通$/, '$1 Workspace Projects · $2/$3 Capabilities Ready'],
+  [/^近 7 天共\s*(\d+)\s*项能力产生真实执行记录$/, '$1 capabilities executed in the past 7 days'],
+  [/^近 7 日\s*(\d+)\s*次$/, '$1 runs / 7d'],
+  [/^常驻就绪$/, 'Ready'],
+  [/^按需直调$/, 'On-demand'],
+  [/^触发：(.+)$/, 'Trigger: $1'],
+  [/^(\d+)\/(\d+)\s*在岗$/, '$1/$2 Active'],
+  [/^驻机服务名册$/, 'Resident Service Roster'],
+  [/^共\s*(\d+)\s*项\s*·\s*在岗\s*(\d+)\s*项$/, '$1 Total · $2 Active'],
+  [/^(\d+)\s*机并排对比$/, 'Compare $1 Nodes'],
+  [/^(\d+)\s*节点参数总览$/, '$1-Node Specs Comparison'],
+  [/^\/\s*(\d+)\s*在岗$/, '/ $1 Active'],
+  [/^(\d+)\s*项$/, '$1'],
+  [/^(\d+)\s*个$/, '$1'],
+];
+
+function translateTextValue(raw) {
+  const lead = raw.match(/^\s*/)?.[0] || '';
+  const trail = raw.match(/\s*$/)?.[0] || '';
+  const core = raw.trim();
+  if (!core) return raw;
+  if (EN_EXACT_MAP[core]) return lead + EN_EXACT_MAP[core] + trail;
+  for (const [re, rep] of EN_REGEX_RULES) {
+    if (re.test(core)) return lead + core.replace(re, rep) + trail;
+  }
+  return raw;
+}
+
+function applyLangToRoot(root) {
+  if (!root || state.lang !== 'en') return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest('code, script, style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let n; (n = walker.nextNode()); ) {
+    const next = translateTextValue(n.nodeValue);
+    if (next !== n.nodeValue) n.nodeValue = next;
+  }
+}
+
+const setHTML = (el, html) => {
+  if (!el) return;
+  el.innerHTML = html;
+  fixCase(el);
+  applyLangToRoot(el);
+};
+
+function withModeUrl(url) {
+  if (!state.demoOverride) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}demo=${state.demoOverride}`;
+}
+const fetchJSON = (url) => fetch(withModeUrl(url), { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
 
 function showToast(msg) {
   const el = $('#toast');
@@ -157,6 +308,11 @@ const STATE_INFO = {
 };
 
 let state = {
+  lang: detectInitialLang(),
+  demoOverride: Q.has('demo') ? (Q.get('demo') === '0' ? '0' : '1') : '',
+  isDemoActive: false,
+  isAutoDemo: false,
+  localSessionCount: 0,
   town: null,
   live: null,
   tickets: null,
@@ -306,6 +462,74 @@ function collectActionItems() {
   return items;
 }
 
+function syncStaticChromeLang() {
+  const isEn = state.lang === 'en';
+  document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+  document.title = isEn ? 'SymHost Cockpit · Personal AI & Fleet Console' : 'SymHost Cockpit · AI 小镇随身总控';
+  const navLabels = isEn
+    ? { overview: 'Overview', work: 'Sessions', matrix: 'Projects & Skills', schedule: 'Schedules', infra: 'Fleet Gallery' }
+    : { overview: '总览', work: '会话与预览', matrix: '能力与项目', schedule: '排班与巡检', infra: '机房画廊' };
+  $$('#mainNav .tab').forEach((b) => {
+    const k = b.dataset.nav;
+    if (navLabels[k]) b.textContent = navLabels[k];
+  });
+  const sLbl = $('#searchTriggerLabel');
+  if (sLbl) sLbl.textContent = isEn ? 'Search · /' : '搜索 · /';
+  const sInp = $('#spotlightInput');
+  if (sInp) {
+    sInp.placeholder = isEn
+      ? 'Search nodes, services, projects or ports (e.g. :8886)'
+      : '搜索设备、守护服务、独立项目或端口号（如 :8886）';
+  }
+  const langBtn = $('#langSwitchBtn');
+  if (langBtn) langBtn.textContent = isEn ? '中文' : 'EN';
+
+  const workH1 = $('#view-work .view-head h1');
+  const workSub = $('#view-work .view-head .view-sub');
+  if (workH1) workH1.textContent = isEn ? 'Local AI Sessions & Live Transcripts' : '本地 AI 会话与消息预览';
+  if (workSub) {
+    workSub.textContent = isEn
+      ? 'Scans local Antigravity, Claude Code & Codex CLI transcripts — click any session to preview messages'
+      : '原生扫描本机 Antigravity、Claude Code 与 Codex CLI 会话，点击任意会话即可在右侧预览最近对话流';
+  }
+  const matH1 = $('#view-matrix .view-head h1');
+  if (matH1) matH1.textContent = isEn ? 'Capabilities & Workspace Projects' : '能力与项目';
+  const schH1 = $('#view-schedule .view-head h1');
+  const schSub = $('#view-schedule .view-head .view-sub');
+  if (schH1) schH1.textContent = isEn ? 'Schedules & Service Patrols' : '排班与巡检';
+  if (schSub) {
+    schSub.textContent = isEn
+      ? '24-hour execution timeline, scheduled triggers & periodic background sentinels'
+      : '24 小时运行排班、定时任务触发记录与高频后台哨兵';
+  }
+  const stageBtn = $('#infraSeg [data-imode="stage"]');
+  if (stageBtn) stageBtn.textContent = isEn ? 'Node Stage' : '单机画廊';
+  const cmpBtn = $('#infraCompareBtn');
+  if (cmpBtn) {
+    cmpBtn.textContent = NODE_ORDER.length > 1
+      ? (isEn ? `Compare ${NODE_ORDER.length} Nodes` : `${NODE_ORDER.length} 机并排对比`)
+      : (isEn ? 'Node Specs' : '节点参数总览');
+  }
+  requestAnimationFrame(syncNavIndicator);
+}
+
+function updateDemoTogglePill() {
+  const btn = $('#demoModeBtn');
+  if (!btn) return;
+  btn.hidden = false;
+  const isEn = state.lang === 'en';
+  btn.classList.toggle('is-demo', state.isDemoActive);
+  if (state.isDemoActive) {
+    btn.textContent = isEn ? 'Demo Data · Live Host' : '演示数据 · 切看本机';
+    btn.title = isEn
+      ? 'Showing synthetic demo dataset (click to inspect live local machine)'
+      : '当前展示内置合成演示数据（点击切换查看本机真实硬件与空会话实况）';
+  } else {
+    btn.textContent = isEn ? 'Try Demo' : '演示沙盒';
+    btn.title = isEn ? 'Switch to synthetic multi-node demo dataset' : '切换预览内置多节点与满血会话演示数据';
+  }
+}
+
 function renderTopbar() {
   const crew = state.town?.crew || [];
   const onCount = crew.filter((u) => u.state === 'on').length;
@@ -313,6 +537,7 @@ function renderTopbar() {
   const sess = state.live?.sessions || state.town?.sessions || {};
   const busySess = sess.counts?.busy ?? 0;
 
+  updateDemoTogglePill();
   setHTML($('#topPulse'), `${onlineNodes} 台在线 · ${onCount} 项服务在岗 · ${busySess} 个活跃会话`);
 
   const h = state.hub;
@@ -1784,6 +2009,22 @@ function renderSpotlightHits(q) {
 }
 
 $('#searchTrigger')?.addEventListener('click', openSpotlight);
+$('#langSwitchBtn')?.addEventListener('click', () => {
+  state.lang = state.lang === 'en' ? 'zh' : 'en';
+  try { localStorage.setItem('cockpit_lang', state.lang); } catch {}
+  syncStaticChromeLang();
+  renderTopbar();
+  switchView(state.view, false);
+});
+$('#demoModeBtn')?.addEventListener('click', async () => {
+  state.demoOverride = state.isDemoActive ? '0' : '1';
+  const u = new URL(location.href);
+  u.searchParams.set('demo', state.demoOverride);
+  history.replaceState(null, '', u.pathname + u.search + u.hash);
+  state.selectedSid = '';
+  state.sessionPreview = null;
+  await loadAllData();
+});
 $('#spotlightClose')?.addEventListener('click', closeSpotlight);
 $('#spotlightMask')?.addEventListener('click', (e) => {
   if (e.target.id === 'spotlightMask' || e.target.closest('[data-spclose]')) closeSpotlight();
@@ -1852,9 +2093,15 @@ async function loadAllData() {
   ]);
   if (town && !town.loading) {
     state.town = town;
+    state.isDemoActive = Boolean(town.demoMode);
+    state.isAutoDemo = Boolean(town.autoDemo);
+    state.localSessionCount = Number(town.localSessionCount || 0);
     syncNodesFromBackend(town.nodes);
   }
-  if (live && !live.loading) state.live = live;
+  if (live && !live.loading) {
+    state.live = live;
+    if (typeof live.demoMode === 'boolean') state.isDemoActive = live.demoMode;
+  }
   if (tickets && !tickets.loading) state.tickets = tickets;
   if (caps && !caps.loading) state.caps = caps;
   if (projects && !projects.loading) state.projects = projects;
@@ -1904,6 +2151,7 @@ async function checkVersion() {
 }
 
 (async function boot() {
+  syncStaticChromeLang();
   await Promise.all([loadAllData(), loadHub()]);
 
   const startRaw = Q.get('v') || location.hash.slice(1) || 'overview';

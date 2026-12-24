@@ -1,10 +1,12 @@
 {
   "name": "agy-web",
   "version": "1.1.0",
-  "description": "Google Antigravity 桌面三栏工作台远程 Web 网关（零第三方依赖 + 移动端全屏 PWA + 三套主题预设）",
-  "private": true,
+  "description": "AGY Web 3-column remote workspace gateway for Google Antigravity (zero dependencies, mobile standalone PWA & 3 theme presets)",
   "license": "MIT",
   "main": "server.js",
+  "bin": {
+    "agy-web": "./server.js"
+  },
   "engines": {
     "node": ">=18.0.0"
   },

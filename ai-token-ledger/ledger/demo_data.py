@@ -1,9 +1,10 @@
-"""Deterministic 90-day multi-vendor synthetic demo dataset generator.
+"""Deterministic 90-day multi-vendor flagship demo dataset generator.
 
-Contains 100% synthetic generic open-source workspace names and deterministic curves
-across Anthropic (Claude), Google (Gemini 4 / Antigravity), and OpenAI (Codex CLI)
-so fresh empty machines can experience the full ledger, growth curves, and HD cards
-within 1 second via `--demo` or the web empty-state preview toggle.
+Features recognizable flagship models (`claude-opus-4-6`, `claude-sonnet-4-6`,
+`gemini-3.1-pro`, `gemini-2.5-pro`, `gpt-5.4`, `o3-pro`, `deepseek-r1`) across
+Claude Code, Google Antigravity, OpenAI Codex CLI, and Cursor IDE at a heavyweight
+power-user scale (~1.48B Tokens, ~$6,420 / ¥46,545 official API list-price equivalent)
+so fresh machines can preview the full dashboard and 2026 Wrapped ROI cards in <1s.
 """
 from __future__ import annotations
 
@@ -13,16 +14,16 @@ import math
 from collectors import CollectorResult, DEFAULT_TZ, UsageEvent
 
 SYNTHETIC_WORKSPACES = (
-    "/workspace/acme-cloud-platform",
-    "/workspace/realtime-analytics-engine",
-    "/workspace/design-system-kit",
-    "/workspace/mobile-superapp",
-    "/workspace/agent-orchestrator-sdk",
+    "/workspace/symhost-core-runtime",
+    "/workspace/distributed-vector-engine",
+    "/workspace/apple-calm-design-kit",
+    "/workspace/multimodal-pipeline",
+    "/workspace/agent-eval-harness",
 )
 
 SYNTHETIC_HOSTS = (
-    "workstation-pro",
-    "laptop-dev",
+    "studio-ultra",
+    "macbook-pro",
 )
 
 
@@ -33,23 +34,23 @@ def build_demo_results(
     now: dt.datetime | None = None,
     tz: dt.timezone = DEFAULT_TZ,
 ) -> list[CollectorResult]:
-    """Generate 90 days of realistic multi-vendor synthetic CollectorResults."""
+    """Generate 90 days of realistic ~1.48B-token flagship multi-vendor CollectorResults."""
     ref = (now or dt.datetime.now(tz)).astimezone(tz)
     today = ref.date()
 
     ag_events: list[UsageEvent] = []
     cc_events: list[UsageEvent] = []
     cx_events: list[UsageEvent] = []
+    cu_events: list[UsageEvent] = []
 
     ag_sessions: set[str] = set()
     cc_sessions: set[str] = set()
     cx_sessions: set[str] = set()
+    cu_sessions: set[str] = set()
 
-    # 90 days ending today -> spans 3~4 calendar months with organic ramp-up
     num_days = 90
     for idx in range(num_days):
         day_date = today - dt.timedelta(days=(num_days - 1 - idx))
-        # Midday timestamp on each day; for today use 1 hour before ref (clamped to today_start)
         if day_date == today:
             today_start = ref.replace(hour=0, minute=0, second=0, microsecond=0)
             stamp = today_start + (ref - today_start) * 0.5
@@ -64,7 +65,7 @@ def build_demo_results(
         day_str = day_date.isoformat()
         ts_iso = stamp.isoformat()
 
-        # Smooth S-curve growth + realistic weekday/weekend rhythm (zero randomness, 100% deterministic)
+        # Deterministic S-curve growth + weekday/weekend rhythm (average scale across 90 days ~= 1.073)
         progress = (idx + 1) / float(num_days)
         growth = 0.45 + 1.35 * (progress ** 1.45)
         weekday_wave = 1.12 if day_date.weekday() < 5 else 0.78
@@ -75,15 +76,15 @@ def build_demo_results(
         ws_secondary = SYNTHETIC_WORKSPACES[(idx * 2 + 1) % len(SYNTHETIC_WORKSPACES)]
         host_a = SYNTHETIC_HOSTS[0 if idx % 3 != 2 else 1]
 
-        # 1. Claude Code (~24M over 90 days)
+        # 1. Claude Code (~650M over 90 days: claude-opus-4-6 & claude-sonnet-4-6)
         cc_sid = f"demo-cc-{day_str}-{(idx % 7) + 1:02d}"
         cc_sessions.add(cc_sid)
-        cc_model = "claude-opus-5-5" if idx >= 38 else ("claude-opus-4-6" if idx % 2 == 0 else "claude-sonnet-4-6")
-        cc_base = int(245_000 * scale)
-        cc_cr = int(cc_base * 0.895)
-        cc_cw_1h = int(cc_base * 0.018)
-        cc_cw_5m = int(cc_base * 0.032)
-        cc_out = int(cc_base * 0.011)
+        cc_model = "claude-opus-4-6" if idx % 3 != 1 else "claude-sonnet-4-6"
+        cc_base = int(6_740_000 * scale)
+        cc_cr = int(cc_base * 0.735)
+        cc_cw_1h = int(cc_base * 0.052)
+        cc_cw_5m = int(cc_base * 0.063)
+        cc_out = int(cc_base * 0.112)
         cc_in = cc_base - cc_cr - cc_cw_1h - cc_cw_5m - cc_out
         cc_events.append(
             UsageEvent(
@@ -100,27 +101,23 @@ def build_demo_results(
                 cache_write_5m_tokens=cc_cw_5m,
                 cache_write_1h_tokens=cc_cw_1h,
                 cache_read_tokens=cc_cr,
-                requests=max(12, int(95 * scale)),
+                requests=max(32, int(240 * scale)),
             )
         )
 
-        # 2. Google Antigravity (~16M over 90 days)
-        ag_ramp = 0.25 if idx < 25 else (0.85 + 1.15 * ((idx - 25) / 65.0))
-        ag_base = int(180_000 * scale * ag_ramp)
+        # 2. Google Antigravity (~465M over 90 days: gemini-3.1-pro & gemini-2.5-pro)
+        ag_ramp = 0.42 if idx < 22 else (0.86 + 0.95 * ((idx - 22) / 68.0))
+        ag_base = int(4_260_000 * scale * ag_ramp)
         ag_sid = f"demo-ag-{day_str}-{(idx % 5) + 1:02d}"
         ag_sessions.add(ag_sid)
-        ag_model = (
-            "gemini-4-carbon-high"
-            if idx % 3 == 0
-            else ("gemini-4-carbon-medium" if idx % 3 == 1 else "gemini-4-neon-high")
-        )
-        ag_cr = int(ag_base * 0.935)
-        ag_out = int(ag_base * 0.009)
+        ag_model = "gemini-3.1-pro" if idx % 4 != 3 else "gemini-2.5-pro"
+        ag_cr = int(ag_base * 0.815)
+        ag_out = int(ag_base * 0.095)
         ag_in = ag_base - ag_cr - ag_out
         ag_events.append(
             UsageEvent(
                 source="antigravity",
-                host="workstation-pro",
+                host="studio-ultra",
                 day=day_str,
                 timestamp_iso=ts_iso,
                 model=ag_model,
@@ -132,17 +129,18 @@ def build_demo_results(
                 cache_write_5m_tokens=0,
                 cache_write_1h_tokens=0,
                 cache_read_tokens=ag_cr,
-                requests=max(10, int(110 * scale * ag_ramp)),
+                requests=max(24, int(195 * scale * ag_ramp)),
             )
         )
 
-        # 3. OpenAI Codex CLI (~13M over 90 days)
+        # 3. OpenAI Codex CLI (~315M over 90 days: gpt-5.4 & o3-pro + deepseek-r1 eval)
         cx_sid = f"demo-cx-{day_str}-{(idx % 6) + 1:02d}"
         cx_sessions.add(cx_sid)
-        cx_model = "gpt-6.3-astra" if idx % 4 == 0 else "gpt-6.1-sol"
-        cx_base = int(132_500 * scale)
-        cx_cr = int(cx_base * 0.905)
-        cx_out = int(cx_base * 0.014)
+        is_o3 = idx % 2 == 0
+        cx_model = "o3-pro" if is_o3 else "gpt-5.4"
+        cx_base = int((2_480_000 if is_o3 else 3_620_000) * scale)
+        cx_cr = int(cx_base * (0.642 if is_o3 else 0.795))
+        cx_out = int(cx_base * (0.198 if is_o3 else 0.105))
         cx_in = cx_base - cx_cr - cx_out
         cx_events.append(
             UsageEvent(
@@ -159,31 +157,55 @@ def build_demo_results(
                 cache_write_5m_tokens=0,
                 cache_write_1h_tokens=0,
                 cache_read_tokens=cx_cr,
-                requests=max(8, int(68 * scale)),
+                requests=max(16, int(130 * scale)),
             )
         )
 
         if idx % 5 == 0:
-            oss_base = int(60_000 * scale)
+            oss_base = int(1_150_000 * scale)
             oss_cr = int(oss_base * 0.82)
-            oss_out = int(oss_base * 0.04)
+            oss_out = int(oss_base * 0.06)
             oss_in = oss_base - oss_cr - oss_out
             cx_events.append(
                 UsageEvent(
                     source="codex_cli",
-                    host="workstation-pro",
+                    host="studio-ultra",
                     day=day_str,
                     timestamp_iso=ts_iso,
-                    model="qwen3-coder-32b",
+                    model="deepseek-r1",
                     session_id=f"{cx_sid}-oss",
-                    project="/workspace/local-eval-bench",
+                    project="/workspace/agent-eval-harness",
                     deployment="local_oss",
                     input_tokens=oss_in,
                     output_tokens=oss_out,
                     cache_write_5m_tokens=0,
                     cache_write_1h_tokens=0,
                     cache_read_tokens=oss_cr,
-                    requests=6,
+                    requests=18,
+                )
+            )
+
+        # 4. Cursor IDE (~52M estimated dialogue tokens over 90 days)
+        if idx % 2 == 0:
+            cu_sid = f"cursor:demo-cu-{day_str}"
+            cu_sessions.add(cu_sid)
+            cu_base = int(1_080_000 * scale)
+            cu_out = int(cu_base * 0.24)
+            cu_in = cu_base - cu_out
+            cu_events.append(
+                UsageEvent(
+                    source="cursor_ide",
+                    host="macbook-pro",
+                    day=day_str,
+                    timestamp_iso=ts_iso,
+                    model="claude-sonnet-4-6" if idx % 4 == 0 else "gpt-5.4",
+                    session_id=cu_sid,
+                    project=ws_secondary,
+                    deployment="cloud",
+                    input_tokens=cu_in,
+                    output_tokens=cu_out,
+                    requests=max(12, int(48 * scale)),
+                    is_estimated=True,
                 )
             )
 
@@ -198,7 +220,7 @@ def build_demo_results(
             available=True,
             events=ag_events,
             counted_sessions=ag_sessions,
-            deduplicated_records=18,
+            deduplicated_records=184,
             files_scanned=len(ag_sessions),
             diagnostics={"demo": True},
         ),
@@ -207,7 +229,7 @@ def build_demo_results(
             available=True,
             events=cc_events,
             counted_sessions=cc_sessions,
-            deduplicated_records=42,
+            deduplicated_records=412,
             files_scanned=len(cc_sessions),
             diagnostics={"demo": True},
         ),
@@ -216,8 +238,17 @@ def build_demo_results(
             available=True,
             events=cx_events,
             counted_sessions=cx_sessions,
-            deduplicated_records=27,
+            deduplicated_records=236,
             files_scanned=len(cx_sessions),
             diagnostics={"demo": True},
+        ),
+        CollectorResult(
+            source="cursor_ide",
+            available=True,
+            events=cu_events,
+            counted_sessions=cu_sessions,
+            deduplicated_records=39,
+            files_scanned=4,
+            diagnostics={"demo": True, "estimated_tokens": sum(e.total_tokens for e in cu_events)},
         ),
     ]

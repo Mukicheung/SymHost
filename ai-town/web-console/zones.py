@@ -9,11 +9,31 @@ import re
 from pathlib import Path
 
 CATS = [
-    ("视频与多媒体", r"剪|字幕|分镜|口播|封面|渲染|镜头|视频|动效|音频|配音"),
-    ("研发与工程", r"网页|网站|前端|后端|部署|端口|看板|接口|bug|报错|launchd|cli|编译|测试"),
-    ("硬件与集群", r"GPU|NAS|硬盘|显卡|节点|打印|建模|网络|路由"),
-    ("AI 与模型", r"生图|生视频|Gemini|Claude|Codex|模型|提示词|Agent|技能"),
-    ("数据与文档", r"数据|报表|文档|同步|备份|归档"),
+    (
+        "视频与多媒体",
+        r"剪|字幕|分镜|口播|封面|渲染|镜头|视频|动效|音频|配音|"
+        r"\b(?:video|audio|subtitle|srt|caption|storyboard|render|ffmpeg|timeline|clip|voice|tts|dub|cover|thumbnail|motion|media)\b",
+    ),
+    (
+        "研发与工程",
+        r"网页|网站|前端|后端|部署|端口|看板|接口|报错|编译|测试|重构|组件|样式|分页|缓存|"
+        r"\b(?:web|frontend|backend|api|rest|graphql|deploy|port|dashboard|bug|error|fix|crash|build|compile|test|refactor|lint|ci|cd|git|pr|issue|ui|ux|css|html|react|next|swift|xcode|ios|python|node\.?js|npm|pnpm|rust|golang|sql|cache|cursor|pagination|auth|launchd|cli|sdk)\b",
+    ),
+    (
+        "硬件与集群",
+        r"硬盘|显卡|节点|打印|建模|网络|路由|内存|算力|集群|"
+        r"\b(?:gpu|cpu|vram|nas|disk|ssd|nvme|storage|raid|cluster|node|server|ssh|network|router|thermal|power|3d|cad|stl|fleet)\b",
+    ),
+    (
+        "AI 与模型",
+        r"生图|生视频|模型|提示词|技能|智能体|向量|语义|"
+        r"\b(?:ai|llm|gemini|claude|codex|gpt|antigravity|model|prompt|agent|subagent|skill|mcp|token|embedding|vector|rag|eval)\b",
+    ),
+    (
+        "数据与文档",
+        r"数据|报表|文档|同步|备份|归档|日志|索引|检索|"
+        r"\b(?:data|report|metric|doc|readme|markdown|sync|backup|archive|export|import|etl|schema|migration|log|fts5|sqlite|postgres)\b",
+    ),
 ]
 
 STAGES = ["刚收到", "执行中", "没做成", "完成", "搁置"]

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows compatibility
+    fcntl = None  # type: ignore[assignment]
 import hashlib
 import json
 import os
@@ -10,7 +13,7 @@ from uuid import uuid4
 
 from sqlalchemy import select
 
-from palimpsest.core.time import SHANGHAI
+from palimpsest.core.time import SHANGHAI, local_timezone_name
 from palimpsest.db.models import DiaryDraft, GenerationLedger, Job
 
 
@@ -30,7 +33,8 @@ class WorkerObserver:
         self.root.joinpath("run").mkdir(parents=True, exist_ok=True)
         self.path = self.root / "run/daily_worker_heartbeat.json"
         self.instance_lock = (self.root / "run/daily_worker.lock").open("a")
-        fcntl.flock(self.instance_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if fcntl is not None:
+            fcntl.flock(self.instance_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.previous_lease_id = (
             json.loads(self.path.read_text()).get("lease_id") if self.path.exists() else None
         )
@@ -49,7 +53,7 @@ class WorkerObserver:
                 )
             else:
                 self.write(observation, {
-                    "first_observed_at": self.first.isoformat(), "timezone": "Asia/Shanghai"
+                    "first_observed_at": self.first.isoformat(), "timezone": local_timezone_name()
                 })
         self.thread = threading.Thread(target=self.pulse, daemon=True)
         self.thread.start()

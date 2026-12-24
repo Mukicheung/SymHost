@@ -110,10 +110,11 @@ def _source_summary(session: Session, day: str) -> list[str]:
         .order_by(RawEvent.source_name.asc(), SourceFile.normalized_path.asc())
     ).all()
     lines: list[str] = []
+    tz_label = local_timezone_name()
     for source_name, path, count, first_seen, last_seen in rows[:24]:
         first = to_shanghai(first_seen).isoformat() if first_seen else "unknown"
         last = to_shanghai(last_seen).isoformat() if last_seen else "unknown"
-        lines.append(f"- {source_name}: {count} messages, {path}, {first}..{last} Asia/Shanghai")
+        lines.append(f"- {source_name}: {count} messages, {path}, {first}..{last} {tz_label}")
     if len(rows) > 24:
         lines.append(f"- ... {len(rows) - 24} additional source files omitted from display")
     return lines
